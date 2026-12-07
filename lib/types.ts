@@ -85,7 +85,7 @@ export type ExportPayload = EncryptedVaultBlob;
 
 export interface RecoverySnapshot {
   createdAt: string;
-  reason: 'import' | 'password_change' | 'cloud_migration' | 'reset' | 'v1_migration' | 'manual';
+  reason: 'import' | 'password_change' | 'cloud_migration' | 'reset' | 'v1_migration' | 'manual' | 'conflict';
   blob: EncryptedVaultBlob;
 }
 
@@ -122,9 +122,7 @@ export interface VaultConflict {
 
 export type AuthStep =
   | 'loading'
-  | 'local_only'
   | 'sign_in'
-  | 'mfa_enroll'
   | 'mfa_challenge'
   | 'authenticated'
   | 'forbidden';

@@ -4,8 +4,9 @@
 // Plaintext credentials and master passwords NEVER leave the browser.
 // ============================================================
 
-import type { EncryptedVaultBlob, EncryptedVaultBlobV2 } from './types';
+import type { EncryptedVaultBlob, EncryptedVaultBlobV2, RecoverySnapshot } from './types';
 import { validateBlobStructure } from './crypto';
+import { computeBlobFingerprint } from './syncReconcile';
 
 export class CloudSyncConflictError extends Error {
   readonly remoteBlob: EncryptedVaultBlob;
@@ -55,7 +56,7 @@ export async function fetchCloudVault(): Promise<CloudVaultResponse> {
   }
 
   const data = (await res.json()) as CloudVaultResponse;
-  if (data.exists && data.blob && !validateBlobStructure(data.blob)) {
+  if (data.exists && (!validateBlobStructure(data.blob) || data.blob.version !== 2 || data.blob.revision !== data.revision)) {
     throw new Error('Remote vault payload failed structural integrity validation.');
   }
 
@@ -83,6 +84,13 @@ export async function pushCloudVault(
   if (res.status === 409) {
     const body = await res.json().catch(() => ({}));
     if (body.remoteBlob && validateBlobStructure(body.remoteBlob)) {
+      const [sent, stored] = await Promise.all([
+        computeBlobFingerprint(blob), computeBlobFingerprint(body.remoteBlob),
+      ]);
+      if (sent === stored && body.remoteBlob.version === 2 &&
+          body.remoteRevision === blob.revision) {
+        return { revision: blob.revision, updatedAt: body.remoteBlob.updatedAt };
+      }
       throw new CloudSyncConflictError(body.remoteBlob, body.remoteRevision ?? 0);
     }
     throw new Error('Cloud sync conflict detected. Please reload the latest vault.');
@@ -120,8 +128,21 @@ export async function createCloudSnapshot(
     body: JSON.stringify({ reason, blob }),
   });
 
-  if (!res.ok && res.status !== 404) {
-    // Non-fatal: log generic status without leaking any data
+  if (!res.ok) {
     throw new Error(`Failed to store encrypted cloud snapshot (${res.status}).`);
   }
+}
+
+
+export async function fetchCloudSnapshots(): Promise<RecoverySnapshot[]> {
+  const response = await fetch('/api/vault/snapshots', {
+    credentials: 'same-origin', cache: 'no-store',
+  });
+  if (!response.ok) throw new Error(`Could not load cloud recovery snapshots (${response.status}).`);
+  const data = await response.json() as {
+    snapshots: { envelope: unknown; reason: RecoverySnapshot['reason']; created_at: string }[];
+  };
+  return data.snapshots.flatMap(({ envelope, reason, created_at }) => validateBlobStructure(envelope)
+    ? [{ blob: envelope, reason, createdAt: created_at }]
+    : []);
 }

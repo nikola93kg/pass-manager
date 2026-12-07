@@ -7,7 +7,8 @@
 'use client';
 
 import { useState } from 'react';
-import { unlockVault, loadSyncMetadata } from '@/lib/vaultService';
+import { unlockVault, loadBlob, loadSyncMetadata, lockVault } from '@/lib/vaultService';
+import { sameEncryptedEnvelope } from '@/lib/syncReconcile';
 import { useVaultStore } from '@/store/vaultStore';
 import {
   ShieldCheck,
@@ -20,12 +21,12 @@ import {
   LogOut,
   AlertTriangle,
 } from 'lucide-react';
-import type { EncryptedVaultBlob, VaultConflict } from '@/lib/types';
+import type { VaultConflict } from '@/lib/types';
 
 interface Props {
+  requireActiveSession: () => Promise<boolean>;
   cloudEnabled?: boolean;
   userEmail?: string | null;
-  remoteBlob?: EncryptedVaultBlob | null;
   pendingConflict?: VaultConflict | null;
   cloudOfflineWarning?: string | null;
   deepLinkItemId?: string | null;
@@ -35,7 +36,7 @@ interface Props {
 export default function UnlockPage({
   cloudEnabled,
   userEmail,
-  remoteBlob,
+  requireActiveSession,
   pendingConflict,
   cloudOfflineWarning,
   deepLinkItemId,
@@ -53,14 +54,21 @@ export default function UnlockPage({
     setLoading(true);
 
     try {
-      // CRITICAL: When a local/cloud conflict exists, ALWAYS unlock the local
-      // encrypted blob first so unsynced local data is preserved for resolution.
-      const blobToDecrypt = pendingConflict ? undefined : (remoteBlob ?? undefined);
-      const result = await unlockVault(password, blobToDecrypt);
+      const generation = useVaultStore.getState().lockGeneration;
+      if (!await requireActiveSession()) return;
+      const result = await unlockVault(password);
+      if (!await requireActiveSession() || useVaultStore.getState().lockGeneration !== generation) {
+        lockVault(result.salt);
+        return;
+      }
+      if (!sameEncryptedEnvelope(loadBlob(), result.blob)) {
+        lockVault(result.salt);
+        throw new Error('The local vault changed while unlocking. Try unlocking the current revision again.');
+      }
       const syncMeta = loadSyncMetadata();
 
       unlock(result.key, result.vault, result.salt, result.revision, {
-        migratedFromV1: result.migratedFromV1,
+        legacyEnvelope: result.blob.version === 1,
         pendingConflict: pendingConflict ?? null,
         hasUnsavedChanges: Boolean(syncMeta?.hasUnsavedLocalChanges),
         offlineCloud: Boolean(cloudOfflineWarning),

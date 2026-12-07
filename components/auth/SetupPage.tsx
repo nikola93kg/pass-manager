@@ -10,14 +10,15 @@ import {
   createVault,
   verifyBackupImport,
   commitVerifiedBackupImport,
-  markCloudSynced,
+  lockVault,
   markLocalUnsynced,
 } from '@/lib/vaultService';
-import { pushCloudVault } from '@/lib/cloudSync';
+import { MAX_VAULT_JSON_BYTES } from '@/lib/crypto';
 import { useVaultStore } from '@/store/vaultStore';
 import { ShieldCheck, Eye, EyeOff, Lock, Upload, LogOut } from 'lucide-react';
 
 interface Props {
+  requireActiveSession: () => Promise<boolean>;
   onComplete: () => void;
   cloudEnabled?: boolean;
   onSignOut?: () => void;
@@ -42,8 +43,9 @@ function getStrength(pw: string): number {
   return Math.min(score, 4);
 }
 
-export default function SetupPage({ onComplete, cloudEnabled, onSignOut }: Props) {
+export default function SetupPage({ onComplete, cloudEnabled, onSignOut, requireActiveSession }: Props) {
   const unlock = useVaultStore((s) => s.unlock);
+  const syncStoredBlob = useVaultStore((s) => s.syncStoredBlob);
   const [tab, setTab] = useState<'create' | 'restore'>('create');
 
   // Create vault state
@@ -77,15 +79,18 @@ export default function SetupPage({ onComplete, cloudEnabled, onSignOut }: Props
     }
 
     setLoading(true);
+    const generation = useVaultStore.getState().lockGeneration;
     try {
+      if (!await requireActiveSession()) return;
       const { key, vault, salt, revision, blob } = await createVault(password);
       await markLocalUnsynced(blob);
-      if (cloudEnabled) {
-        await pushCloudVault(blob, 0);
-        await markCloudSynced(blob);
+      if (!await requireActiveSession() || useVaultStore.getState().lockGeneration !== generation) {
+        lockVault(salt);
+        return;
       }
-      unlock(key, vault, salt, revision);
+      unlock(key, vault, salt, revision, { hasUnsavedChanges: cloudEnabled });
       onComplete();
+      if (cloudEnabled) await syncStoredBlob(blob, 0);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Vault setup failed.');
     } finally {
@@ -99,8 +104,8 @@ export default function SetupPage({ onComplete, cloudEnabled, onSignOut }: Props
     setError('');
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 5 * 1024 * 1024) {
-      setError('Backup file exceeds the 5 MiB limit.');
+    if (file.size > MAX_VAULT_JSON_BYTES) {
+      setError('Backup file exceeds the encrypted backup size limit.');
       return;
     }
     const reader = new FileReader();
@@ -119,19 +124,22 @@ export default function SetupPage({ onComplete, cloudEnabled, onSignOut }: Props
     if (!backupJson || !backupPw) return;
     setError('');
     setLoading(true);
+    const generation = useVaultStore.getState().lockGeneration;
 
     try {
+      if (!await requireActiveSession()) return;
       const verified = await verifyBackupImport(backupJson, backupPw);
       const { blob, revision } = await commitVerifiedBackupImport(verified, {
-        nextRevision: 1,
+        requireEmpty: true,
       });
       await markLocalUnsynced(blob);
-      if (cloudEnabled) {
-        await pushCloudVault(blob, 0);
-        await markCloudSynced(blob);
+      if (!await requireActiveSession() || useVaultStore.getState().lockGeneration !== generation) {
+        lockVault(verified.salt);
+        return;
       }
-      unlock(verified.key, verified.vault, verified.salt, revision);
+      unlock(verified.key, verified.vault, verified.salt, revision, { hasUnsavedChanges: cloudEnabled });
       onComplete();
+      if (cloudEnabled) await syncStoredBlob(blob, 0);
     } catch (err: unknown) {
       setError(
         err instanceof Error

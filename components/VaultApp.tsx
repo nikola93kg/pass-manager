@@ -1,15 +1,3 @@
-// ============================================================
-// VaultApp — Unified Client Orchestrator
-// Enforces strict FAIL-CLOSED security boundaries in order:
-//   0. Session Fetch — NEVER fails open to local_only on errors
-//   1. Cloud Auth (single-admin allowlist) — when Supabase configured
-//   2. Mandatory MFA (TOTP aal2)           — when Supabase configured
-//   3. Safe Local/Cloud Reconciliation     — NEVER overwrites unsynced local edits
-//   4. First-time Local -> Cloud Migration — backup-verified
-//   5. Master Password Vault Unlock        — ALWAYS required locally
-//   6. Client Hub Deep-Link Item Display   — ONLY after unlock
-// ============================================================
-
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
@@ -19,15 +7,18 @@ import {
   loadBlob,
   loadSyncMetadata,
   persistBlob,
+  assertLocalBlobUnchanged,
+  withLocalVaultWrite,
   markCloudSynced,
   exportVault,
   triggerDownload,
   createRecoverySnapshot,
 } from '@/lib/vaultService';
 import { reconcileLocalAndCloudBlobs } from '@/lib/syncReconcile';
-import { fetchCloudVault, pushCloudVault, CloudAuthError } from '@/lib/cloudSync';
+import { fetchCloudVault, pushCloudVault, CloudAuthError, createCloudSnapshot } from '@/lib/cloudSync';
+import { subscribeTabSync } from '@/lib/tabSync';
 import { isValidVaultItemId } from '@/lib/urlSafety';
-import type { AuthSessionState, EncryptedVaultBlob, VaultConflict } from '@/lib/types';
+import type { AuthSessionState, VaultConflict } from '@/lib/types';
 
 import LoadingScreen from '@/components/ui/LoadingScreen';
 import CloudSignInPage from '@/components/auth/CloudSignInPage';
@@ -54,7 +45,6 @@ export default function VaultApp({ initialItemId = null }: Props) {
   const [session, setSession] = useState<AuthSessionState | null>(null);
   const [sessionError, setSessionError] = useState<string | null>(null);
   const [vaultExists, setVaultExists] = useState(false);
-  const [remoteBlob, setRemoteBlob] = useState<EncryptedVaultBlob | null>(null);
   const [preUnlockConflict, setPreUnlockConflict] = useState<VaultConflict | null>(null);
   const [cloudOfflineWarning, setCloudOfflineWarning] = useState<string | null>(null);
   const [needsCloudMigration, setNeedsCloudMigration] = useState(false);
@@ -71,22 +61,18 @@ export default function VaultApp({ initialItemId = null }: Props) {
     }
   }, [safeDeepLinkId, setPendingDeepLinkItemId]);
 
+  useEffect(() => subscribeTabSync(message => {
+    if (message.type === 'LOCK_VAULT' && !useVaultStore.getState().isUnlocked) {
+      lock({ broadcast: false });
+    }
+  }), [lock]);
+
   const loadVaultAvailability = useCallback(
-    async (authState: AuthSessionState, onAuthExpired?: () => void) => {
+    async (authState: AuthSessionState) => {
       setInitializingVault(true);
       setNeedsCloudMigration(false);
-      setRemoteBlob(null);
       setPreUnlockConflict(null);
       setCloudOfflineWarning(null);
-
-      if (authState.mode === 'local') {
-        setSyncMode('local');
-        const exists = hasVault();
-        setVaultExists(exists);
-        setFirstRun(!exists);
-        setInitializingVault(false);
-        return;
-      }
 
       if (authState.step !== 'authenticated') {
         setSyncMode('cloud');
@@ -119,28 +105,31 @@ export default function VaultApp({ initialItemId = null }: Props) {
             break;
 
           case 'use_cloud':
-            persistBlob(reconciled.cloudBlob, { force: true });
+            await withLocalVaultWrite(() => {
+              assertLocalBlobUnchanged(local);
+              persistBlob(reconciled.cloudBlob, { force: true });
+            });
             await markCloudSynced(reconciled.cloudBlob);
-            setRemoteBlob(reconciled.cloudBlob);
             setVaultExists(true);
             setFirstRun(false);
             break;
 
           case 'in_sync':
             await markCloudSynced(reconciled.blob);
-            setRemoteBlob(reconciled.blob);
             setVaultExists(true);
             setFirstRun(false);
             break;
 
           case 'fast_forward_cloud':
             // Preserve previous local encrypted blob as a safety snapshot before fast-forwarding
-            if (local) {
-              createRecoverySnapshot('manual', local);
-            }
-            persistBlob(reconciled.cloudBlob, { force: true });
+            await withLocalVaultWrite(() => {
+              assertLocalBlobUnchanged(local);
+              if (local && !createRecoverySnapshot('manual', local)) {
+                throw new Error('Could not save a recovery snapshot before refreshing the local cache.');
+              }
+              persistBlob(reconciled.cloudBlob, { force: true });
+            });
             await markCloudSynced(reconciled.cloudBlob);
-            setRemoteBlob(reconciled.cloudBlob);
             setVaultExists(true);
             setFirstRun(false);
             break;
@@ -148,17 +137,12 @@ export default function VaultApp({ initialItemId = null }: Props) {
           case 'conflict':
             // NEVER overwrite localStorage! Unlock local vault and open ConflictModal.
             setPreUnlockConflict(reconciled.conflict);
-            setRemoteBlob(null);
             setVaultExists(true);
             setFirstRun(false);
             break;
         }
       } catch (err: unknown) {
-        if (err instanceof CloudAuthError) {
-          // Session or MFA expired: fail closed and re-check auth gate
-          onAuthExpired?.();
-          return;
-        }
+        if (err instanceof CloudAuthError) throw err;
         // Already authenticated + MFA-verified, but cloud sync endpoint is transiently unreachable:
         // allow unlocking existing local encrypted cache without overwriting it.
         const localExists = hasVault();
@@ -176,9 +160,11 @@ export default function VaultApp({ initialItemId = null }: Props) {
     [setFirstRun, setSyncMode]
   );
 
-  const refreshSession = useCallback(async () => {
-    setSessionError(null);
-    setInitializingVault(true);
+  const refreshSession = useCallback(async (interactive = true) => {
+    if (interactive) {
+      setSessionError(null);
+      setInitializingVault(true);
+    }
 
     try {
       const res = await fetch('/api/auth/session', {
@@ -188,6 +174,7 @@ export default function VaultApp({ initialItemId = null }: Props) {
       });
 
       if (res.status === 403) {
+        lock({ broadcast: false });
         const forbidden: AuthSessionState = {
           mode: 'cloud',
           step: 'forbidden',
@@ -202,6 +189,7 @@ export default function VaultApp({ initialItemId = null }: Props) {
       }
 
       if (!res.ok) {
+        lock({ broadcast: false });
         const errBody = await res.json().catch(() => ({}));
         setSession(null);
         setSessionError(
@@ -215,44 +203,66 @@ export default function VaultApp({ initialItemId = null }: Props) {
 
       const data = (await res.json()) as Partial<AuthSessionState>;
       if (
-        (data.mode !== 'cloud' && data.mode !== 'local') ||
-        typeof data.step !== 'string'
+        data.mode !== 'cloud' ||
+        !((data.step === 'sign_in' && data.aal === null) ||
+          (data.step === 'mfa_challenge' && data.aal === 'aal1' && data.hasTotpFactor === true) ||
+          (data.step === 'authenticated' && data.aal === 'aal2' && data.hasTotpFactor === true))
       ) {
         setSession(null);
+        lock({ broadcast: false });
         setSessionError('Received an invalid authentication response from the server.');
         setInitializingVault(false);
         return;
       }
 
       const validSession = data as AuthSessionState;
+      if (data.step !== 'authenticated') lock({ broadcast: false });
       setSession(validSession);
-      await loadVaultAvailability(validSession, () => {
-        void refreshSession();
-      });
+      await loadVaultAvailability(validSession);
     } catch {
-      // FAIL CLOSED: Never fall back to local-only mode when /api/auth/session fails.
-      // Explicit local-only mode is entered ONLY when the server returns 200 { mode: 'local', step: 'local_only' }.
+      lock({ broadcast: false });
       setSession(null);
       setSessionError(
         'Unable to verify authentication status with the server. Check your connection and retry.'
       );
       setInitializingVault(false);
     }
-  }, [loadVaultAvailability]);
+  }, [loadVaultAvailability, lock]);
 
   useEffect(() => {
-    void refreshSession();
+    const pending = window.setTimeout(() => void refreshSession(false), 0);
+    return () => window.clearTimeout(pending);
   }, [refreshSession]);
+
+  const requireActiveSession = useCallback(async () => {
+    try {
+      const response = await fetch('/api/auth/session', {
+        credentials: 'same-origin', cache: 'no-store',
+      });
+      const state = response.ok ? await response.json() as AuthSessionState : null;
+      if (state?.mode === 'cloud' && state.step === 'authenticated' && state.aal === 'aal2' && state.hasTotpFactor) {
+        return true;
+      }
+    } catch {
+      // Re-enter the sign-in or authentication error screen below.
+    }
+    lock({ broadcast: false });
+    await refreshSession();
+    return false;
+  }, [lock, refreshSession]);
 
   const handleSignOut = async () => {
     lock();
     try {
-      await fetch('/api/auth/signout', {
+      const result = await fetch('/api/auth/signout', {
         method: 'POST',
         credentials: 'same-origin',
       });
-    } finally {
+      if (!result.ok) throw new Error();
       await refreshSession();
+    } catch {
+      setSession(null);
+      setSessionError('Sign-out could not be confirmed. Your local vault is locked.');
     }
   };
 
@@ -275,17 +285,16 @@ export default function VaultApp({ initialItemId = null }: Props) {
     }
 
     if (local.version !== 2) {
-      // Unlock locally first so v1 safely migrates to v2 with AAD before cloud upload
-      setNeedsCloudMigration(false);
+      setMigrationError('This is a legacy v1 backup. Restore it explicitly from Settings, or unlock it and save an edit to create a v2 copy.');
       return;
     }
 
     setMigrating(true);
     try {
-      createRecoverySnapshot('cloud_migration', local);
+      if (!await requireActiveSession()) return;
+      await createCloudSnapshot(local, 'cloud_migration');
       await pushCloudVault(local, 0);
       await markCloudSynced(local);
-      setRemoteBlob(local);
       setNeedsCloudMigration(false);
     } catch (err: unknown) {
       setMigrationError(
@@ -358,30 +367,23 @@ export default function VaultApp({ initialItemId = null }: Props) {
     return (
       <CloudSignInPage
         deepLinkItemId={safeDeepLinkId}
-        onSignedIn={(nextSession) => {
-          setSession(nextSession);
-          void loadVaultAvailability(nextSession, () => {
-            void refreshSession();
-          });
-        }}
+        onSignedIn={() => void refreshSession()}
       />
     );
   }
 
   // Gate 3: Mandatory TOTP MFA (aal2)
-  if (
-    session.mode === 'cloud' &&
-    (session.step === 'mfa_enroll' || session.step === 'mfa_challenge')
-  ) {
+  if (session.step === 'mfa_challenge') {
     return (
       <MfaGatePage
-        mode={session.step === 'mfa_enroll' ? 'enroll' : 'challenge'}
         userEmail={session.userEmail}
         onVerified={() => void refreshSession()}
         onSignOut={handleSignOut}
       />
     );
   }
+
+  if (session.step !== 'authenticated' || session.aal !== 'aal2') return <LoadingScreen />;
 
   // Gate 4: Safe First-Time Migration from localStorage -> Cloud
   if (session.mode === 'cloud' && needsCloudMigration && !isUnlocked) {
@@ -439,7 +441,7 @@ export default function VaultApp({ initialItemId = null }: Props) {
             onClick={() => setNeedsCloudMigration(false)}
             className="w-full text-xs text-vault-muted hover:text-vault-soft py-1"
           >
-            Skip for now &amp; unlock locally
+            Unlock local copy
           </button>
 
           <button
@@ -469,6 +471,7 @@ export default function VaultApp({ initialItemId = null }: Props) {
   if (isFirstRun || !vaultExists) {
     return (
       <SetupPage
+        requireActiveSession={requireActiveSession}
         cloudEnabled={session.mode === 'cloud'}
         onSignOut={session.mode === 'cloud' ? handleSignOut : undefined}
         onComplete={() => {
@@ -482,9 +485,9 @@ export default function VaultApp({ initialItemId = null }: Props) {
   // Gate 7: Master Password Vault Unlock (always separate from account session)
   return (
     <UnlockPage
+      requireActiveSession={requireActiveSession}
       cloudEnabled={session.mode === 'cloud'}
       userEmail={session.userEmail}
-      remoteBlob={remoteBlob}
       pendingConflict={preUnlockConflict}
       cloudOfflineWarning={cloudOfflineWarning}
       deepLinkItemId={safeDeepLinkId}

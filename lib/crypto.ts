@@ -51,8 +51,8 @@ export const KDF_LIMITS = {
   MAX_SALT_BYTES: 64,
 } as const;
 
-export const MAX_VAULT_JSON_BYTES = 5 * 1024 * 1024; // 5 MiB raw JSON cap
 export const MAX_CIPHERTEXT_BYTES = 4 * 1024 * 1024; // 4 MiB decoded ciphertext cap
+export const MAX_VAULT_JSON_BYTES = Math.ceil(MAX_CIPHERTEXT_BYTES / 3) * 4 + 4096;
 
 const BASE64_REGEX = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
 const VALID_CATEGORIES = new Set<VaultCategory>(['posao', 'projekti', 'licno']);
@@ -627,7 +627,7 @@ export function parseEncryptedBlobJson(jsonString: string): EncryptedVaultBlob {
     throw new Error('Vault data is empty.');
   }
   if (new TextEncoder().encode(jsonString).byteLength > MAX_VAULT_JSON_BYTES) {
-    throw new Error('Vault file exceeds the 5 MiB maximum size limit.');
+    throw new Error('Vault file exceeds the encrypted backup size limit.');
   }
   let parsed: unknown;
   try {

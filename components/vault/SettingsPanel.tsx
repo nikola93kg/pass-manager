@@ -5,7 +5,7 @@
 
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef } from 'react';
 import { useVaultStore } from '@/store/vaultStore';
 import {
   exportVault,
@@ -21,10 +21,12 @@ import {
   loadBlob,
   loadSyncMetadata,
   markCloudSynced,
+  lockVault,
   markLocalUnsynced,
   type VerifiedBackupResult,
 } from '@/lib/vaultService';
-import { pushCloudVault } from '@/lib/cloudSync';
+import { MAX_VAULT_JSON_BYTES } from '@/lib/crypto';
+import { createCloudSnapshot, fetchCloudSnapshots, pushCloudVault } from '@/lib/cloudSync';
 import {
   Save,
   Upload,
@@ -49,6 +51,7 @@ export default function SettingsPanel() {
     lock,
     unlock,
     updateCryptoMaterial,
+  syncStoredBlob,
   } = useVaultStore();
 
   const settings = vault?.settings ?? {
@@ -86,7 +89,10 @@ export default function SettingsPanel() {
   const [importSuccess, setImportSuccess] = useState('');
 
   // Recovery snapshots
-  const [snapshots, setSnapshots] = useState<RecoverySnapshot[]>([]);
+  const [snapshots, setSnapshots] = useState<RecoverySnapshot[]>(listRecoverySnapshots);
+  const [cloudSnapshots, setCloudSnapshots] = useState<RecoverySnapshot[]>([]);
+  const [snapshotMessage, setSnapshotMessage] = useState('');
+  const [snapshotBusy, setSnapshotBusy] = useState(false);
   const [restoreTarget, setRestoreTarget] = useState<RecoverySnapshot | null>(null);
   const [restorePw, setRestorePw] = useState('');
   const [restoreError, setRestoreError] = useState('');
@@ -99,10 +105,6 @@ export default function SettingsPanel() {
 
   // Manual Cloud Sync
   const [cloudMigrateMsg, setCloudMigrateMsg] = useState('');
-
-  useEffect(() => {
-    setSnapshots(listRecoverySnapshots());
-  }, [revision]);
 
   const handleSaveSettings = async () => {
     setSettingsError('');
@@ -141,6 +143,7 @@ export default function SettingsPanel() {
     if (!vault) return;
 
     setChangePwLoading(true);
+    const generation = useVaultStore.getState().lockGeneration;
     try {
       const valid = await verifyMasterPassword(currentPw);
       if (!valid) {
@@ -153,6 +156,11 @@ export default function SettingsPanel() {
         newPw,
         revision
       );
+      if (useVaultStore.getState().lockGeneration !== generation) {
+        lockVault(salt);
+        await markLocalUnsynced(blob);
+        return;
+      }
       await updateCryptoMaterial(key, salt, nextRev, blob);
       setSnapshots(listRecoverySnapshots());
       setChangePwSuccess(true);
@@ -181,8 +189,8 @@ export default function SettingsPanel() {
     setVerifiedPreview(null);
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 5 * 1024 * 1024) {
-      setImportError('Backup file exceeds the 5 MiB limit.');
+    if (file.size > MAX_VAULT_JSON_BYTES) {
+      setImportError('Backup file exceeds the encrypted backup size limit.');
       return;
     }
 
@@ -221,15 +229,17 @@ export default function SettingsPanel() {
     if (!verifiedPreview) return;
     setImportBusy(true);
     setImportError('');
+    const generation = useVaultStore.getState().lockGeneration;
+    const expectedCloudRev = loadSyncMetadata()?.lastSyncedRevision ?? 0;
     try {
       const { blob, revision: newRev } = await commitVerifiedBackupImport(verifiedPreview);
-      await markLocalUnsynced(blob);
-      if (syncMode === 'cloud') {
-        const expectedCloudRev = loadSyncMetadata()?.lastSyncedRevision ?? revision;
-        await pushCloudVault(blob, expectedCloudRev);
-        await markCloudSynced(blob);
+      if (useVaultStore.getState().lockGeneration !== generation) {
+        lockVault(verifiedPreview.salt);
+        await markLocalUnsynced(blob);
+        return;
       }
-      unlock(verifiedPreview.key, verifiedPreview.vault, verifiedPreview.salt, newRev);
+      unlock(verifiedPreview.key, verifiedPreview.vault, verifiedPreview.salt, newRev, { hasUnsavedChanges: true });
+      const syncing = syncMode === 'cloud' ? syncStoredBlob(blob, expectedCloudRev) : Promise.resolve();
       setSnapshots(listRecoverySnapshots());
       setVerifiedPreview(null);
       setPendingImportJson(null);
@@ -237,6 +247,7 @@ export default function SettingsPanel() {
       setImportSuccess(
         `Verified backup restored (${verifiedPreview.itemCount} entries). Previous vault saved to Recovery Snapshots.`
       );
+      await syncing;
     } catch (err: unknown) {
       setImportError(err instanceof Error ? err.message : 'Failed to commit backup.');
     } finally {
@@ -249,18 +260,21 @@ export default function SettingsPanel() {
     if (!restoreTarget || !restorePw) return;
     setRestoreError('');
     setRestoreBusy(true);
+    const generation = useVaultStore.getState().lockGeneration;
+    const expectedCloudRev = loadSyncMetadata()?.lastSyncedRevision ?? 0;
     try {
       const res = await restoreRecoverySnapshot(restoreTarget, restorePw);
-      await markLocalUnsynced(res.blob);
-      if (syncMode === 'cloud') {
-        const expectedCloudRev = loadSyncMetadata()?.lastSyncedRevision ?? revision;
-        await pushCloudVault(res.blob, expectedCloudRev);
-        await markCloudSynced(res.blob);
+      if (useVaultStore.getState().lockGeneration !== generation) {
+        lockVault(res.salt);
+        await markLocalUnsynced(res.blob);
+        return;
       }
-      unlock(res.key, res.vault, res.salt, res.revision);
+      unlock(res.key, res.vault, res.salt, res.revision, { hasUnsavedChanges: true });
+      const syncing = syncMode === 'cloud' ? syncStoredBlob(res.blob, expectedCloudRev) : Promise.resolve();
       setRestoreTarget(null);
       setRestorePw('');
       setSnapshots(listRecoverySnapshots());
+      await syncing;
     } catch (err: unknown) {
       setRestoreError(
         err instanceof Error ? err.message : 'Incorrect master password for this snapshot.'
@@ -272,14 +286,43 @@ export default function SettingsPanel() {
 
   const handleSafeReset = () => {
     if (resetPhrase !== 'RESET VAULT') return;
-    safeResetVault();
+    if (!safeResetVault()) {
+      setSnapshotMessage('Could not save a local recovery snapshot. The vault was kept.');
+      return;
+    }
     lock();
     window.location.reload();
   };
 
-  const handleCreateManualSnapshot = () => {
-    createRecoverySnapshot('manual');
+  const handleCreateManualSnapshot = async () => {
+    const current = loadBlob();
+    if (!current) return;
+    setSnapshotBusy(true);
+    setSnapshotMessage('');
+    const local = createRecoverySnapshot('manual', current);
     setSnapshots(listRecoverySnapshots());
+    try {
+      await createCloudSnapshot(current, 'manual');
+      setCloudSnapshots(await fetchCloudSnapshots());
+      setSnapshotMessage('Encrypted cloud snapshot saved.');
+    } catch (error) {
+      setSnapshotMessage(`${local ? 'Local snapshot saved. ' : ''}${error instanceof Error ? error.message : 'Cloud snapshot failed.'}`);
+    } finally {
+      setSnapshotBusy(false);
+    }
+  };
+
+  const handleLoadCloudSnapshots = async () => {
+    setSnapshotBusy(true);
+    try {
+      const recent = await fetchCloudSnapshots();
+      setCloudSnapshots(recent);
+      setSnapshotMessage(recent.length ? 'Cloud recovery snapshots loaded.' : 'No cloud recovery snapshots.');
+    } catch (error) {
+      setSnapshotMessage(error instanceof Error ? error.message : 'Could not load cloud recovery snapshots.');
+    } finally {
+      setSnapshotBusy(false);
+    }
   };
 
   const handleManualCloudPush = async () => {
@@ -291,7 +334,7 @@ export default function SettingsPanel() {
     }
     try {
       const expectedCloudRev =
-        loadSyncMetadata()?.lastSyncedRevision ?? Math.max(0, local.revision - 1);
+        loadSyncMetadata()?.lastSyncedRevision ?? 0;
       await pushCloudVault(local, expectedCloudRev);
       await markCloudSynced(local);
       setCloudMigrateMsg('Encrypted vault synced to cloud.');
@@ -482,7 +525,8 @@ export default function SettingsPanel() {
               </button>
               <button
                 type="button"
-                onClick={handleCreateManualSnapshot}
+                onClick={() => void handleCreateManualSnapshot()}
+                disabled={snapshotBusy}
                 className="flex items-center gap-2 bg-vault-bg hover:bg-vault-elevated text-vault-muted hover:text-vault-soft text-sm font-medium px-4 py-2.5 rounded-xl border border-vault-border transition-colors"
               >
                 <History className="w-4 h-4 text-vault-accent" />
@@ -593,19 +637,26 @@ export default function SettingsPanel() {
         </section>
 
         {/* Encrypted Recovery Snapshots */}
-        {snapshots.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="button" disabled={snapshotBusy} onClick={() => void handleLoadCloudSnapshots()}
+            className="rounded-lg border border-vault-border px-3 py-2 text-sm text-vault-soft">
+            Load cloud recovery snapshots
+          </button>
+          {snapshotMessage && <p role="status" className="text-xs text-vault-muted">{snapshotMessage}</p>}
+        </div>
+        {snapshots.length + cloudSnapshots.length > 0 && (
           <section className="bg-vault-surface border border-vault-border rounded-2xl p-5 space-y-3">
             <div className="flex items-center gap-2 text-sm font-semibold text-vault-soft">
               <History className="w-4 h-4 text-vault-accent" />
-              Encrypted Recovery Snapshots ({snapshots.length})
+              Encrypted Recovery Snapshots ({snapshots.length + cloudSnapshots.length})
             </div>
             <p className="text-xs text-vault-muted">
               Automatic encrypted restore points created before risky operations.
             </p>
             <div className="space-y-2">
-              {snapshots.map((snap) => (
+              {[...snapshots, ...cloudSnapshots].map((snap, index) => (
                 <div
-                  key={`${snap.createdAt}-${snap.reason}`}
+                  key={`${index}-${snap.createdAt}-${snap.reason}`}
                   className="flex items-center justify-between gap-3 bg-vault-bg border border-vault-border rounded-xl px-3.5 py-2.5 text-xs"
                 >
                   <div>

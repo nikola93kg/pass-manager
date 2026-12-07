@@ -3,11 +3,14 @@ import {
   createVault,
   loadBlob,
   persistBlob,
+  markCloudSynced,
+  loadSyncMetadata,
+  safeResetVault,
   listRecoverySnapshots,
   VAULT_STORAGE_KEY,
   VaultRevisionConflictError,
 } from '@/lib/vaultService';
-import { encryptVault, decryptVault, getBlobRevision } from '@/lib/crypto';
+import { deriveKey, encryptVault, decryptVault, generateSalt, getBlobRevision } from '@/lib/crypto';
 import { useVaultStore, resetWriteQueueForTests } from '@/store/vaultStore';
 import type { VaultItem } from '@/lib/types';
 
@@ -167,11 +170,86 @@ describe('Vault Persistence, Serialized Concurrency, Multi-Tab & Cloud Conflicts
 
     // Accept remote revision cleanly
     const decryptedRemote = await decryptVault(remoteBlob, created.key);
-    await useVaultStore.getState().resolveConflictAcceptRemote(decryptedRemote, remoteBlob);
+    await useVaultStore.getState().resolveConflictAcceptRemote(
+      decryptedRemote, state.conflict!.remoteBlob, created.key, created.salt.slice(), loadBlob(), state.lockGeneration
+    );
 
     expect(useVaultStore.getState().conflict).toBeNull();
     expect(useVaultStore.getState().revision).toBe(4);
     expect(useVaultStore.getState().vault?.items[0].id).toBe(makeItem(8).id);
     expect(listRecoverySnapshots().length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('keeps the server CAS baseline when accepting a sibling-tab envelope with a new key', async () => {
+    const created = await createVault('Existing Master Password');
+    await markCloudSynced(created.blob);
+    useVaultStore.getState().setSyncMode('cloud');
+    useVaultStore.getState().unlock(created.key, created.vault, created.salt, 1);
+    const remote = { ...created.vault, items: [makeItem(7)] };
+    const salt = generateSalt();
+    const key = await deriveKey('Changed Master Password', salt);
+    const blob = await encryptVault(remote, key, salt, { revision: 4 });
+    persistBlob(blob, { force: true });
+    const state = useVaultStore.getState();
+    state.reportExternalConflict({
+      source: 'tab', localRevision: 1, remoteRevision: 4, remoteBlob: blob, detectedAt: blob.updatedAt,
+    });
+    await state.resolveConflictAcceptRemote(remote, blob, key, salt, blob, state.lockGeneration);
+
+    expect(loadSyncMetadata()).toMatchObject({ lastSyncedRevision: 1, hasUnsavedLocalChanges: true });
+    const fetchMock = vi.fn(async (_url, options: RequestInit) => {
+      const sent = JSON.parse(String(options.body));
+      expect(sent.expectedRevision).toBe(1);
+      return new Response(JSON.stringify({ revision: sent.blob.revision, updatedAt: sent.blob.updatedAt }));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    await useVaultStore.getState().addVaultItem(makeItem(3));
+    expect((await decryptVault(loadBlob()!, key)).items.map(item => item.id))
+      .toEqual([makeItem(7).id, makeItem(3).id]);
+  });
+
+  it('does not resurrect a cleared local vault from a stale tab', async () => {
+    const created = await createVault('Local Reset Test Master');
+    useVaultStore.getState().unlock(created.key, created.vault, created.salt, 1);
+    expect(safeResetVault()).toBeTruthy();
+    await expect(useVaultStore.getState().addVaultItem(makeItem(1))).rejects.toThrow(/cleared/);
+    expect(loadBlob()).toBeNull();
+  });
+
+  it('retries the exact encrypted write after the first response was lost', async () => {
+    const created = await createVault('Interrupted Master Password');
+    const state = useVaultStore.getState();
+    state.setSyncMode('cloud');
+    state.unlock(created.key, created.vault, created.salt, 1);
+    await markCloudSynced(created.blob);
+    let first: unknown;
+    const fetchMock = vi.fn(async (_url, options: RequestInit) => {
+      const sent = JSON.parse(String(options.body));
+      if (!first) {
+        first = sent;
+        throw new Error('Connection ended after commit');
+      }
+      expect(sent).toEqual(first);
+      return new Response(JSON.stringify({ remoteRevision: sent.blob.revision, remoteBlob: sent.blob }), { status: 409 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    await state.addVaultItem(makeItem(1));
+    expect(useVaultStore.getState().syncStatus).toBe('offline_local');
+    await state.retrySave();
+    expect(useVaultStore.getState().syncStatus).toBe('synced');
+    expect(useVaultStore.getState().revision).toBe(2);
+  });
+
+  it('does not adopt a delayed cloud acknowledgement for a different tab envelope', async () => {
+    const created = await createVault('Late Acknowledgement Master');
+    await markCloudSynced(created.blob);
+    const sibling = await encryptVault({ ...created.vault, items: [makeItem(6)] },
+      created.key, created.salt, { revision: 2 });
+    const acknowledged = await encryptVault({ ...created.vault, items: [makeItem(5)] },
+      created.key, created.salt, { revision: 2 });
+    persistBlob(sibling, { force: true });
+    await markCloudSynced(acknowledged);
+    expect(loadSyncMetadata()?.lastSyncedRevision).toBe(1);
+    expect(loadBlob()).toEqual(sibling);
   });
 });

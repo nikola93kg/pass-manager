@@ -113,7 +113,7 @@ export default function CloudSignInPage({ onSignedIn, deepLinkItemId }: Props) {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="w-full bg-vault-bg border border-vault-border rounded-xl px-4 py-2.5 pr-10 text-vault-soft placeholder-vault-muted/50 focus:outline-none focus:border-vault-accent focus:ring-1 focus:ring-vault-accent text-sm"
-                placeholder="Supabase account password"
+                placeholder="Pass Vault account password"
                 autoComplete="current-password"
                 required
               />

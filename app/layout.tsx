@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
-import { Inter } from 'next/font/google';
+import localFont from 'next/font/local';
 import { headers } from 'next/headers';
 import './globals.css';
 
-const inter = Inter({ subsets: ['latin'] });
+const geist = localFont({ src: './fonts/GeistVF.woff' });
 
 export const dynamic = 'force-dynamic';
 
@@ -27,13 +27,13 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   // Reading headers() opts layout into dynamic rendering so Next.js attaches
-  // the per-request CSP nonce generated in middleware.ts to framework scripts.
+  // the per-request CSP nonce generated in proxy.ts to framework scripts.
   await headers();
 
   return (
     <html lang="en" className="dark">
       <body
-        className={`${inter.className} bg-vault-bg text-vault-soft min-h-screen antialiased selection:bg-vault-accent/30 selection:text-vault-soft`}
+        className={`${geist.className} bg-vault-bg text-vault-soft min-h-screen antialiased selection:bg-vault-accent/30 selection:text-vault-soft`}
       >
         {children}
       </body>

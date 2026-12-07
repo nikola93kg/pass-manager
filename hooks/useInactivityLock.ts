@@ -24,7 +24,7 @@ export function useInactivityLock() {
   const { isUnlocked, lock, vault, revision, reportExternalConflict } = useVaultStore();
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const heartbeatRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const lastActivityRef = useRef<number>(Date.now());
+  const lastActivityRef = useRef<number>(0);
   const lastThrottleRef = useRef<number>(0);
 
   const autoLockMs =

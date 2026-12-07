@@ -12,6 +12,15 @@ import type {
   VaultConflict,
 } from './types';
 
+export function sameEncryptedEnvelope(left: EncryptedVaultBlob | null, right: EncryptedVaultBlob | null): boolean {
+  if (!left || !right) return left === right;
+  return left.version === right.version && getBlobRevision(left) === getBlobRevision(right) &&
+    left.kdf.algorithm === right.kdf.algorithm && left.kdf.memory === right.kdf.memory &&
+    left.kdf.iterations === right.kdf.iterations && left.kdf.parallelism === right.kdf.parallelism &&
+    left.kdf.salt === right.kdf.salt && left.encryption.algorithm === right.encryption.algorithm &&
+    left.encryption.iv === right.encryption.iv && left.ciphertext === right.ciphertext;
+}
+
 /**
  * Computes a deterministic, non-sensitive SHA-256 hex digest of an encrypted
  * vault envelope (version, revision, KDF params, salt, IV, ciphertext).

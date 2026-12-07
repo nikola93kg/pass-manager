@@ -28,7 +28,7 @@ import type { VaultItem, VaultCategory } from '@/lib/types';
 import type { ActiveView } from './VaultLayout';
 import { useClipboard } from '@/hooks/useClipboard';
 import { generateVaultItemId, getSafeExternalUrl } from '@/lib/urlSafety';
-import { getAppOrigin } from '@/lib/env';
+import { getVaultItemLink } from '@/lib/urlSafety';
 import EntryModal from './EntryModal';
 
 interface Props {
@@ -74,28 +74,25 @@ export default function ItemList({ activeView, search, onSearchChange }: Props) 
   } = useVaultStore();
   const { copiedId, secondsLeft, copyToClipboard } = useClipboard();
 
-  const [modalOpen, setModalOpen] = useState(false);
-  const [selectedItem, setSelectedItem] = useState<VaultItem | null>(null);
+  const [manualModalOpen, setModalOpen] = useState(false);
+  const [manualSelection, setSelectedItem] = useState<VaultItem | null>(null);
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const [revealedIds, setRevealedIds] = useState<Set<string>>(new Set());
-  const [deepLinkNotFoundId, setDeepLinkNotFoundId] = useState<string | null>(null);
   const revealTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
 
   const autoHideSeconds = vault?.settings?.autoHidePasswordSeconds ?? 30;
 
-  // Resolve Client Hub deep-link target once vault is unlocked
-  useEffect(() => {
-    if (!pendingDeepLinkItemId || !vault) return;
-    const match = vault.items.find((i) => i.id === pendingDeepLinkItemId);
-    if (match) {
-      setSelectedItem(match);
-      setModalOpen(true);
-      setDeepLinkNotFoundId(null);
-    } else {
-      setDeepLinkNotFoundId(pendingDeepLinkItemId);
-    }
+  const deepLinkedItem = pendingDeepLinkItemId
+    ? vault?.items.find(item => item.id === pendingDeepLinkItemId)
+    : undefined;
+  const deepLinkNotFoundId = deepLinkedItem ? null : pendingDeepLinkItemId;
+  const selectedItem = manualModalOpen ? manualSelection : deepLinkedItem ?? null;
+  const modalOpen = manualModalOpen || Boolean(deepLinkedItem);
+
+  const closeModal = () => {
     setPendingDeepLinkItemId(null);
-  }, [pendingDeepLinkItemId, vault, setPendingDeepLinkItemId]);
+    setModalOpen(false);
+  };
 
   // Clean up reveal auto-hide timers on unmount
   useEffect(() => {
@@ -189,12 +186,12 @@ export default function ItemList({ activeView, search, onSearchChange }: Props) 
         updatedAt: new Date().toISOString(),
       });
     }
-    setModalOpen(false);
+    closeModal();
   };
 
   const handleDelete = async (id: string) => {
     await deleteVaultItem(id);
-    setModalOpen(false);
+    closeModal();
   };
 
   return (
@@ -243,7 +240,7 @@ export default function ItemList({ activeView, search, onSearchChange }: Props) 
           </div>
           <button
             type="button"
-            onClick={() => setDeepLinkNotFoundId(null)}
+            onClick={() => setPendingDeepLinkItemId(null)}
             className="p-1 hover:text-white"
             aria-label="Dismiss"
           >
@@ -386,7 +383,7 @@ export default function ItemList({ activeView, search, onSearchChange }: Props) 
                       }
                       onClick={() =>
                         copyToClipboard(
-                          `${getAppOrigin()}/item/${item.id}`,
+                          getVaultItemLink(item.id),
                           `link-${item.id}`,
                           { autoClear: false }
                         )
@@ -465,7 +462,7 @@ export default function ItemList({ activeView, search, onSearchChange }: Props) 
           item={selectedItem}
           onSave={handleSave}
           onDelete={handleDelete}
-          onClose={() => setModalOpen(false)}
+          onClose={closeModal}
         />
       )}
     </div>

@@ -30,8 +30,12 @@ import {
   markLocalUnsynced,
   markCloudSynced,
   loadSyncMetadata,
+  loadBlob,
+  withLocalVaultWrite,
+  assertLocalBlobUnchanged,
   VaultRevisionConflictError,
 } from '@/lib/vaultService';
+import { sameEncryptedEnvelope } from '@/lib/syncReconcile';
 import { getBlobRevision } from '@/lib/crypto';
 import { pushCloudVault, CloudSyncConflictError } from '@/lib/cloudSync';
 import { broadcastTabMessage } from '@/lib/tabSync';
@@ -54,7 +58,7 @@ export function resetWriteQueueForTests(): void {
 }
 
 export interface UnlockOptions {
-  migratedFromV1?: boolean;
+  legacyEnvelope?: boolean;
   pendingConflict?: VaultConflict | null;
   hasUnsavedChanges?: boolean;
   offlineCloud?: boolean;
@@ -63,11 +67,13 @@ export interface UnlockOptions {
 interface VaultState {
   // Auth / lock state
   isUnlocked: boolean;
+  lockGeneration: number;
   isFirstRun: boolean;
 
   // Crypto — non-extractable key & salt in memory only
   cryptoKey: CryptoKey | null;
   salt: Uint8Array | null;
+  localEnvelope: EncryptedVaultBlob | null;
 
   // Decrypted vault & concurrency metadata — in memory only
   vault: PlaintextVault | null;
@@ -81,7 +87,7 @@ interface VaultState {
   isSaving: boolean;
   saveError: string | null;
   conflict: VaultConflict | null;
-  migratedFromV1: boolean;
+  legacyEnvelope: boolean;
 
   // Deep link target (Client Hub integration)
   pendingDeepLinkItemId: string | null;
@@ -111,9 +117,10 @@ interface VaultState {
   retrySave: () => Promise<void>;
   resolveConflictKeepLocal: () => Promise<void>;
   resolveConflictAcceptRemote: (
-    remoteVault: PlaintextVault,
-    remoteBlob: EncryptedVaultBlob
+    remoteVault: PlaintextVault, remoteBlob: EncryptedVaultBlob, key: CryptoKey,
+    salt: Uint8Array, reviewedLocal: EncryptedVaultBlob | null, generation: number
   ) => Promise<void>;
+  syncStoredBlob: (blob: EncryptedVaultBlobV2, expectedRevision: number) => Promise<void>;
   updateCryptoMaterial: (
     key: CryptoKey,
     salt: Uint8Array,
@@ -123,6 +130,36 @@ interface VaultState {
 }
 
 export const useVaultStore = create<VaultState>((set, get) => {
+  async function syncStoredBlob(blob: EncryptedVaultBlobV2, expectedRevision: number) {
+    const state = get();
+    const current = () => get().lockGeneration === state.lockGeneration &&
+      get().isUnlocked && get().revision === blob.revision;
+    await markLocalUnsynced(blob);
+    try {
+      const result = await pushCloudVault(blob, expectedRevision);
+      await markCloudSynced(blob);
+      if (current()) set({
+        lastSavedAt: result.updatedAt, isSaving: false, syncStatus: 'synced',
+        hasUnsavedChanges: false, saveError: null, conflict: null,
+      });
+    } catch (error) {
+      if (current()) {
+        const conflict = error instanceof CloudSyncConflictError ? {
+          source: 'cloud' as const, localRevision: blob.revision, remoteRevision: error.remoteRevision,
+          remoteBlob: error.remoteBlob, detectedAt: new Date().toISOString(),
+          reason: blob.revision === error.remoteRevision
+            ? 'equal_revision_diverged' as const : 'unsaved_local_changes' as const,
+        } : null;
+        set({
+          lastSavedAt: blob.updatedAt, isSaving: false, hasUnsavedChanges: true,
+          syncStatus: conflict ? 'conflict' : 'offline_local', conflict,
+          saveError: error instanceof Error ? error.message : 'Saved locally. Cloud sync failed.',
+        });
+      }
+      if (error instanceof CloudSyncConflictError) throw error;
+    }
+  }
+
   async function persistMutation(
     mutate: (current: PlaintextVault) => PlaintextVault,
     options?: {
@@ -138,11 +175,12 @@ export const useVaultStore = create<VaultState>((set, get) => {
       }
 
       const localExpectedRevision = state.revision;
+      const stillUnlocked = () => get().lockGeneration === state.lockGeneration;
       const syncMeta = loadSyncMetadata();
       const cloudExpectedRevision =
         options?.overrideCloudExpectedRevision ??
         syncMeta?.lastSyncedRevision ??
-        state.revision;
+        0;
       const nextRevision =
         options?.overrideNextRevision ??
         Math.max(localExpectedRevision, cloudExpectedRevision) + 1;
@@ -163,8 +201,11 @@ export const useVaultStore = create<VaultState>((set, get) => {
           expectedRevision: localExpectedRevision,
           nextRevision,
           force: options?.forceLocal,
+          kdfParams: state.localEnvelope?.kdf,
+          expectedBlob: options?.forceLocal ? undefined : state.localEnvelope,
         });
       } catch (err: unknown) {
+        if (!stillUnlocked()) throw err;
         if (err instanceof VaultRevisionConflictError) {
           set({
             isSaving: false,
@@ -196,64 +237,14 @@ export const useVaultStore = create<VaultState>((set, get) => {
         throw err;
       }
 
-      // Persist dirty sync metadata immediately so reloads never lose track of local edits
-      await markLocalUnsynced(encryptedBlob);
-
-      // Notify sibling tabs of the new local revision
+      if (stillUnlocked()) set({ revision: nextRevision, localEnvelope: encryptedBlob, legacyEnvelope: false });
       broadcastTabMessage({ type: 'VAULT_REVISION_UPDATED', revision: nextRevision });
 
-      // Push encrypted blob to cloud if cloud sync is active
-      if (get().syncMode === 'cloud') {
-        try {
-          const cloudRes = await pushCloudVault(encryptedBlob, cloudExpectedRevision);
-          await markCloudSynced(encryptedBlob);
-          set({
-            revision: cloudRes.revision,
-            lastSavedAt: cloudRes.updatedAt,
-            isSaving: false,
-            syncStatus: 'synced',
-            hasUnsavedChanges: false,
-            saveError: null,
-            conflict: null,
-          });
-          return;
-        } catch (err: unknown) {
-          if (err instanceof CloudSyncConflictError) {
-            set({
-              revision: nextRevision,
-              isSaving: false,
-              syncStatus: 'conflict',
-              hasUnsavedChanges: true,
-              saveError: err.message,
-              conflict: {
-                source: 'cloud',
-                localRevision: nextRevision,
-                remoteRevision: err.remoteRevision,
-                remoteBlob: err.remoteBlob,
-                detectedAt: new Date().toISOString(),
-                reason:
-                  nextRevision === err.remoteRevision
-                    ? 'equal_revision_diverged'
-                    : 'unsaved_local_changes',
-              },
-            });
-            throw err;
-          }
-
-          // Local write succeeded, cloud sync failed (e.g., offline) — keep local state and mark unsynced
-          const message =
-            err instanceof Error ? err.message : 'Saved locally, but cloud sync failed.';
-          set({
-            revision: nextRevision,
-            lastSavedAt: encryptedBlob.updatedAt,
-            isSaving: false,
-            syncStatus: 'offline_local',
-            hasUnsavedChanges: true,
-            saveError: message,
-          });
-          return;
-        }
+      if (state.syncMode === 'cloud') {
+        await syncStoredBlob(encryptedBlob, cloudExpectedRevision);
+        return;
       }
+      if (!stillUnlocked()) return;
 
       // Local-only mode succeeded
       set({
@@ -270,9 +261,11 @@ export const useVaultStore = create<VaultState>((set, get) => {
 
   return {
     isUnlocked: false,
+    lockGeneration: 0,
     isFirstRun: false,
     cryptoKey: null,
     salt: null,
+    localEnvelope: null,
     vault: null,
     revision: 0,
     lastSavedAt: null,
@@ -282,14 +275,14 @@ export const useVaultStore = create<VaultState>((set, get) => {
     isSaving: false,
     saveError: null,
     conflict: null,
-    migratedFromV1: false,
+    legacyEnvelope: false,
     pendingDeepLinkItemId: null,
 
     setFirstRun: (value) => set({ isFirstRun: value }),
     setSyncMode: (mode) => set({ syncMode: mode }),
     setPendingDeepLinkItemId: (id) => set({ pendingDeepLinkItemId: id }),
     clearSaveError: () => set({ saveError: null }),
-    clearMigrationNotice: () => set({ migratedFromV1: false }),
+    clearMigrationNotice: () => set({ legacyEnvelope: false }),
     reportExternalConflict: (conflict) =>
       set({
         conflict,
@@ -302,6 +295,8 @@ export const useVaultStore = create<VaultState>((set, get) => {
     dismissConflict: () => set({ conflict: null }),
 
     unlock: (key, vault, salt, revision = 1, options) => {
+      const { salt: oldSalt } = get();
+      if (oldSalt !== salt) lockVault(oldSalt);
       const pendingConflict = options?.pendingConflict ?? null;
       const hasUnsaved =
         Boolean(pendingConflict) || Boolean(options?.hasUnsavedChanges);
@@ -316,6 +311,7 @@ export const useVaultStore = create<VaultState>((set, get) => {
         cryptoKey: key,
         vault,
         salt,
+        localEnvelope: loadBlob(),
         revision,
         lastSavedAt: new Date().toISOString(),
         syncStatus,
@@ -324,12 +320,12 @@ export const useVaultStore = create<VaultState>((set, get) => {
           ? 'Local and cloud encrypted vaults have diverged. Choose how to resolve below.'
           : null,
         conflict: pendingConflict,
-        migratedFromV1: options?.migratedFromV1 ?? false,
+        legacyEnvelope: options?.legacyEnvelope ?? false,
       });
     },
 
     lock: (options) => {
-      const { salt } = get();
+      const { salt, lockGeneration } = get();
       if (salt) {
         lockVault(salt);
       }
@@ -338,8 +334,10 @@ export const useVaultStore = create<VaultState>((set, get) => {
       }
       set({
         isUnlocked: false,
+        lockGeneration: lockGeneration + 1,
         cryptoKey: null,
         salt: null,
+        localEnvelope: null,
         vault: null,
         revision: 0,
         isSaving: false,
@@ -355,89 +353,68 @@ export const useVaultStore = create<VaultState>((set, get) => {
     deleteVaultItem: (id) => persistMutation((v) => deleteItem(v, id)),
     saveSettings: (settings) => persistMutation((v) => updateSettings(v, settings)),
 
-    retrySave: () => persistMutation((v) => v),
+    retrySave: () => enqueueSerializedWrite(async () => {
+      const state = get();
+      const blob = loadBlob();
+      if (!state.isUnlocked || state.syncMode !== 'cloud' || blob?.version !== 2 ||
+          !sameEncryptedEnvelope(blob, state.localEnvelope) || state.conflict) return;
+      await syncStoredBlob(blob, loadSyncMetadata()?.lastSyncedRevision ?? 0);
+    }),
+
+    syncStoredBlob: (blob, expectedRevision) => enqueueSerializedWrite(() => syncStoredBlob(blob, expectedRevision)),
 
     resolveConflictKeepLocal: async () => {
       const { conflict, revision } = get();
       if (!conflict) return;
       // Save remote version as an encrypted recovery snapshot before superseding it
-      createRecoverySnapshot('manual', conflict.remoteBlob);
+      if (!createRecoverySnapshot('conflict', conflict.remoteBlob)) {
+        throw new Error('Unable to preserve an encrypted copy of the other revision.');
+      }
       const nextRev = Math.max(revision, conflict.localRevision, conflict.remoteRevision) + 1;
       await persistMutation((v) => v, {
         forceLocal: true,
-        overrideCloudExpectedRevision: conflict.remoteRevision,
+        overrideCloudExpectedRevision: conflict.source === 'cloud' ? conflict.remoteRevision : undefined,
         overrideNextRevision: nextRev,
       });
     },
 
-    resolveConflictAcceptRemote: async (remoteVault, remoteBlob) => {
-      // Save current local version as encrypted recovery snapshot before replacing
-      createRecoverySnapshot('manual');
-      persistBlob(remoteBlob, { force: true });
-      await markCloudSynced(remoteBlob);
-      const rev = getBlobRevision(remoteBlob);
+    resolveConflictAcceptRemote: async (remoteVault, remoteBlob, key, salt, reviewedLocal, generation) => {
+      const conflict = get().conflict;
+      if (!conflict || conflict.remoteBlob !== remoteBlob || get().lockGeneration !== generation) {
+        throw new Error('The active conflict changed. Review the latest revision and try again.');
+      }
+      await withLocalVaultWrite(() => {
+        if (get().lockGeneration !== generation || get().conflict !== conflict) {
+          throw new Error('The active conflict changed.');
+        }
+        assertLocalBlobUnchanged(reviewedLocal);
+        if (reviewedLocal && !createRecoverySnapshot('conflict', reviewedLocal)) {
+          throw new Error('Unable to preserve an encrypted copy of the local revision.');
+        }
+        persistBlob(remoteBlob, { force: true });
+      });
+      if (conflict.source === 'cloud') await markCloudSynced(remoteBlob);
+      else await markLocalUnsynced(remoteBlob);
+      if (get().lockGeneration !== generation) return;
+      lockVault(get().salt);
       set({
-        vault: remoteVault,
-        revision: rev,
-        lastSavedAt: new Date().toISOString(),
-        syncStatus: 'synced',
-        hasUnsavedChanges: false,
-        saveError: null,
-        conflict: null,
+        vault: remoteVault, cryptoKey: key, salt, localEnvelope: remoteBlob, legacyEnvelope: remoteBlob.version === 1,
+        revision: getBlobRevision(remoteBlob), lastSavedAt: new Date().toISOString(),
+        syncStatus: conflict.source === 'cloud' ? 'synced' : 'offline_local',
+        hasUnsavedChanges: conflict.source === 'tab', saveError: null, conflict: null,
       });
     },
 
     updateCryptoMaterial: async (key, salt, revision, syncedBlob) => {
-      const { salt: prevSalt, syncMode, revision: currentRevision } = get();
-      const targetRev = revision ?? currentRevision;
-      if (prevSalt && prevSalt !== salt) {
-        lockVault(prevSalt);
+      const { salt: prevSalt, syncMode, revision: currentRevision, isUnlocked } = get();
+      if (!isUnlocked) {
+        lockVault(salt);
+        return;
       }
-      set({ cryptoKey: key, salt, revision: targetRev });
-
-      if (syncedBlob) {
-        await markLocalUnsynced(syncedBlob);
-      }
-
+      if (prevSalt !== salt) lockVault(prevSalt);
+      set({ cryptoKey: key, salt, revision: revision ?? currentRevision, localEnvelope: syncedBlob ?? loadBlob(), legacyEnvelope: false });
       if (syncMode === 'cloud' && syncedBlob) {
-        const syncMeta = loadSyncMetadata();
-        const expectedCloudRev = syncMeta?.lastSyncedRevision ?? currentRevision;
-        try {
-          const res = await pushCloudVault(syncedBlob, expectedCloudRev);
-          await markCloudSynced(syncedBlob);
-          set({
-            revision: res.revision,
-            lastSavedAt: res.updatedAt,
-            syncStatus: 'synced',
-            hasUnsavedChanges: false,
-            saveError: null,
-          });
-        } catch (err: unknown) {
-          if (err instanceof CloudSyncConflictError) {
-            set({
-              syncStatus: 'conflict',
-              hasUnsavedChanges: true,
-              saveError: err.message,
-              conflict: {
-                source: 'cloud',
-                localRevision: targetRev,
-                remoteRevision: err.remoteRevision,
-                remoteBlob: err.remoteBlob,
-                detectedAt: new Date().toISOString(),
-                reason: 'unsaved_local_changes',
-              },
-            });
-            return;
-          }
-          set({
-            syncStatus: 'offline_local',
-            hasUnsavedChanges: true,
-            saveError:
-              err instanceof Error
-                ? err.message
-                : 'Password updated locally, but cloud sync failed.',
-          });
-        }
+        await syncStoredBlob(syncedBlob, loadSyncMetadata()?.lastSyncedRevision ?? 0);
       }
     },
   };

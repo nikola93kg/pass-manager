@@ -1,20 +1,9 @@
-import { NextResponse } from 'next/server';
-import { createSupabaseServerClient } from '@/lib/supabase/server';
-import { verifySameOriginRequest } from '@/lib/security/csrf';
+import { revokeSession, setSessionCookie } from '@/lib/auth/sessions';
+import { api, json } from '@/lib/security/api';
 
 export const dynamic = 'force-dynamic';
-const NO_STORE = { 'Cache-Control': 'no-store' };
 
-export async function POST(request: Request) {
-  const csrf = verifySameOriginRequest(request);
-  if (!csrf.ok) {
-    return NextResponse.json({ error: csrf.reason }, { status: 403, headers: NO_STORE });
-  }
-
-  const supabase = await createSupabaseServerClient();
-  if (supabase) {
-    await supabase.auth.signOut();
-  }
-
-  return NextResponse.json({ signedOut: true }, { headers: NO_STORE });
-}
+export const POST = api(async request => {
+  await revokeSession(request);
+  return setSessionCookie(json({ signedOut: true }), '', 0);
+}, true);

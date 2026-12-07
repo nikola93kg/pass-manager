@@ -8,6 +8,7 @@ import {
   generateIV,
   validateBlobStructure,
   parseEncryptedBlobJson,
+  MAX_VAULT_JSON_BYTES,
   bufToBase64,
   base64ToBuf,
   KDF_LIMITS,
@@ -190,8 +191,8 @@ describe('Cryptography — AES-256-GCM (AAD) + Argon2id + Envelope Validation', 
     ).rejects.toThrow(/Invalid KDF salt length/i);
 
     // Oversized JSON rejected
-    expect(() => parseEncryptedBlobJson('x'.repeat(5 * 1024 * 1024 + 10))).toThrow(
-      /5 MiB/i
+    expect(() => parseEncryptedBlobJson('x'.repeat(MAX_VAULT_JSON_BYTES + 1))).toThrow(
+      /encrypted backup size limit/i
     );
   });
 

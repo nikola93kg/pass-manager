@@ -23,7 +23,7 @@ import {
 import PasswordGenerator from './PasswordGenerator';
 import { useClipboard } from '@/hooks/useClipboard';
 import { getSafeExternalUrl } from '@/lib/urlSafety';
-import { getAppOrigin } from '@/lib/env';
+import { getVaultItemLink } from '@/lib/urlSafety';
 
 interface Props {
   item: VaultItem | null;
@@ -141,7 +141,7 @@ export default function EntryModal({ item, onSave, onDelete, onClose }: Props) {
   };
 
   const safeHref = getSafeExternalUrl(form.url);
-  const deepLinkUrl = item ? `${getAppOrigin()}/item/${item.id}` : null;
+  const deepLinkUrl = item ? getVaultItemLink(item.id) : null;
 
   return (
     <div

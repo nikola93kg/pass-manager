@@ -10,6 +10,7 @@ import {
   safeResetVault,
   loadBlob,
   persistBlob,
+  saveVault,
   VAULT_STORAGE_KEY,
 } from '@/lib/vaultService';
 import {
@@ -130,7 +131,7 @@ describe('Backup, Verified Import, Version Migration & Recovery Snapshots', () =
     expect(restoredB.vault.items).toHaveLength(0);
   });
 
-  it('transparently migrates an existing v1 localStorage vault to v2 on unlock with a recovery snapshot', async () => {
+  it('leaves a legacy envelope unchanged on unlock and preserves a copy on explicit save', async () => {
     const salt = generateSalt();
     const key = await deriveKey('V1MigrationPassword!2026', salt);
     const v1Vault: PlaintextVault = {
@@ -156,11 +157,13 @@ describe('Backup, Verified Import, Version Migration & Recovery Snapshots', () =
     expect(loadBlob()?.version).toBe(1);
 
     const unlocked = await unlockVault('V1MigrationPassword!2026');
-    expect(unlocked.migratedFromV1).toBe(true);
-    expect(unlocked.revision).toBe(1);
+    expect(unlocked.revision).toBe(0);
+    expect(loadBlob()).toEqual(v1Blob);
+    expect(listRecoverySnapshots()).toHaveLength(0);
     expect(unlocked.vault.items[0].title).toBe('Client Hosting');
 
-    // Stored blob is now v2 with AAD and decryptable
+    await saveVault(unlocked.vault, unlocked.key, unlocked.salt, { expectedRevision: 0 });
+    // The explicit save produces a decryptable v2 envelope.
     const storedAfter = loadBlob()!;
     expect(storedAfter.version).toBe(2);
     const reDecrypted = await decryptVault(storedAfter, unlocked.key);

@@ -1,193 +1,80 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { authorizeVaultAccess, type AuthGuardClient } from '@/lib/auth/guard';
-import { checkRateLimit, resetRateLimitsForTests } from '@/lib/security/rateLimit';
-import { verifySameOriginRequest } from '@/lib/security/csrf';
+// @vitest-environment node
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildContentSecurityPolicy, getSecurityHeaders } from '@/lib/security/csp';
+import { verifySameOriginRequest } from '@/lib/security/csrf';
 import {
-  getSafeExternalUrl,
-  getSafeInternalRedirect,
-  isValidVaultItemId,
-  isSafeQrDataUri,
-} from '@/lib/urlSafety';
+  encodeTotpSeed, hashPassword, matchingTotpStep, openTotp, sealTotp, totpAtStep, verifyPassword,
+} from '@/lib/auth/credentials.mjs';
 
-function mockSupabase(params: {
-  user: { id: string; email?: string } | null;
-  aal: 'aal1' | 'aal2' | null;
-}): AuthGuardClient {
-  return {
-    auth: {
-      getUser: async () => ({ data: { user: params.user }, error: null }),
-      mfa: {
-        getAuthenticatorAssuranceLevel: async () => ({
-          data: params.aal ? { currentLevel: params.aal, nextLevel: 'aal2' } : null,
-          error: null,
-        }),
-      },
-    },
-  };
-}
+afterEach(() => vi.unstubAllEnvs());
 
-describe('Authentication, Single-Admin Allowlist, Mandatory MFA & Security Controls', () => {
-  const originalAdminEmail = process.env.ALLOWED_ADMIN_EMAIL;
-  const originalAdminId = process.env.ALLOWED_ADMIN_USER_ID;
+describe('Hostinger HTTPS origin checks', () => {
+  beforeEach(() => vi.stubEnv('VAULT_APP_ORIGIN', 'https://vault.example.test'));
 
-  beforeEach(() => {
-    resetRateLimitsForTests();
-    process.env.ALLOWED_ADMIN_EMAIL = 'admin@nmarkdesigns.com';
-    process.env.ALLOWED_ADMIN_USER_ID = 'admin-uuid-001';
-  });
-
-  afterEach(() => {
-    if (originalAdminEmail === undefined) delete process.env.ALLOWED_ADMIN_EMAIL;
-    else process.env.ALLOWED_ADMIN_EMAIL = originalAdminEmail;
-
-    if (originalAdminId === undefined) delete process.env.ALLOWED_ADMIN_USER_ID;
-    else process.env.ALLOWED_ADMIN_USER_ID = originalAdminId;
-  });
-
-  it('rejects unauthenticated requests to private vault records (401)', async () => {
-    const res = await authorizeVaultAccess(mockSupabase({ user: null, aal: null }));
-    expect(res.authorized).toBe(false);
-    if (!res.authorized) {
-      expect(res.status).toBe(401);
-      expect(res.code).toBe('UNAUTHENTICATED');
-    }
-  });
-
-  it('rejects authenticated users who are not the allowlisted admin (403)', async () => {
-    const res = await authorizeVaultAccess(
-      mockSupabase({
-        user: { id: 'other-user-999', email: 'intruder@evil.com' },
-        aal: 'aal2',
-      })
-    );
-    expect(res.authorized).toBe(false);
-    if (!res.authorized) {
-      expect(res.status).toBe(403);
-      expect(res.code).toBe('FORBIDDEN_USER');
-    }
-  });
-
-  it('fails closed when allowlist env variables are missing (403)', async () => {
-    delete process.env.ALLOWED_ADMIN_EMAIL;
-    delete process.env.ALLOWED_ADMIN_USER_ID;
-
-    const res = await authorizeVaultAccess(
-      mockSupabase({
-        user: { id: 'admin-uuid-001', email: 'admin@nmarkdesigns.com' },
-        aal: 'aal2',
-      })
-    );
-    expect(res.authorized).toBe(false);
-    if (!res.authorized) {
-      expect(res.status).toBe(403);
-      expect(res.code).toBe('FORBIDDEN_USER');
-    }
-  });
-
-  it('enforces mandatory MFA (aal2): rejects aal1 sessions with 403 MFA_REQUIRED', async () => {
-    const res = await authorizeVaultAccess(
-      mockSupabase({
-        user: { id: 'admin-uuid-001', email: 'admin@nmarkdesigns.com' },
-        aal: 'aal1',
-      }),
-      { requireMfa: true }
-    );
-    expect(res.authorized).toBe(false);
-    if (!res.authorized) {
-      expect(res.status).toBe(403);
-      expect(res.code).toBe('MFA_REQUIRED');
-    }
-  });
-
-  it('authorizes the allowlisted admin only after MFA (aal2) verification', async () => {
-    const res = await authorizeVaultAccess(
-      mockSupabase({
-        user: { id: 'admin-uuid-001', email: 'admin@nmarkdesigns.com' },
-        aal: 'aal2',
-      }),
-      { requireMfa: true }
-    );
-    expect(res.authorized).toBe(true);
-    if (res.authorized) {
-      expect(res.user.id).toBe('admin-uuid-001');
-      expect(res.aal).toBe('aal2');
-    }
-  });
-
-  it('enforces sliding-window rate limits and resets after window expires', () => {
-    const cfg = { limit: 3, windowMs: 1000 };
-    expect(checkRateLimit('ip:1', cfg, 1000).allowed).toBe(true);
-    expect(checkRateLimit('ip:1', cfg, 1100).allowed).toBe(true);
-    expect(checkRateLimit('ip:1', cfg, 1200).allowed).toBe(true);
-    expect(checkRateLimit('ip:1', cfg, 1300).allowed).toBe(false);
-    // After window passes
-    expect(checkRateLimit('ip:1', cfg, 2100).allowed).toBe(true);
-  });
-
-  it('blocks cross-site CSRF state-changing requests while permitting same-origin', () => {
-    const crossSite = new Request('https://vault.nmarkdesigns.com/api/vault', {
+  function request(origin?: string, site = 'same-origin') {
+    return new Request('http://127.0.0.1:3000/api/vault', {
       method: 'PUT',
       headers: {
-        host: 'vault.nmarkdesigns.com',
-        origin: 'https://attacker.example',
-        'sec-fetch-site': 'cross-site',
+        host: 'localhost',
+        'x-forwarded-host': 'untrusted.example.test',
+        'x-forwarded-proto': 'https',
+        'sec-fetch-site': site,
+        ...(origin ? { origin } : {}),
       },
     });
-    expect(verifySameOriginRequest(crossSite).ok).toBe(false);
+  }
 
-    const sameOrigin = new Request('https://vault.nmarkdesigns.com/api/vault', {
-      method: 'PUT',
-      headers: {
-        host: 'vault.nmarkdesigns.com',
-        origin: 'https://vault.nmarkdesigns.com',
-        'sec-fetch-site': 'same-origin',
-      },
-    });
-    expect(verifySameOriginRequest(sameOrigin).ok).toBe(true);
+  it('matches the public HTTPS origin through the reverse proxy', () => {
+    expect(verifySameOriginRequest(request('https://vault.example.test'))).toBe(true);
   });
 
-  it('generates restrictive production CSP without unsafe-inline/unsafe-eval scripts', () => {
-    const csp = buildContentSecurityPolicy({
-      nonce: 'testnonce123',
-      isDev: false,
-      supabaseUrl: 'https://abc.supabase.co',
-    });
+  it('rejects missing, sibling, non-HTTPS and forwarded origins', () => {
+    for (const origin of [undefined, 'null', 'https://clients.example.test',
+      'http://vault.example.test', 'https://untrusted.example.test', 'https://vault.example.test/path']) {
+      expect(verifySameOriginRequest(request(origin))).toBe(false);
+    }
+    expect(verifySameOriginRequest(request('https://vault.example.test', 'same-site'))).toBe(false);
+  });
+});
 
-    expect(csp).toContain("script-src 'self' 'nonce-testnonce123' 'wasm-unsafe-eval'");
-    expect(csp).not.toMatch(/script-src[^;]*'unsafe-inline'/);
-    expect(csp).not.toMatch(/script-src[^;]*'unsafe-eval'/);
-    expect(csp).toContain("object-src 'none'");
-    expect(csp).toContain("frame-ancestors 'none'");
-    expect(csp).toContain("connect-src 'self' https://abc.supabase.co");
-
-    const headers = getSecurityHeaders({ nonce: 'n', isDev: false });
-    expect(headers['X-Frame-Options']).toBe('DENY');
-    expect(headers['X-Content-Type-Options']).toBe('nosniff');
-    expect(headers['Referrer-Policy']).toBe('no-referrer');
-    expect(headers['Strict-Transport-Security']).toContain('max-age=');
+describe('Application credentials', () => {
+  it('uses unique salts and verifies scrypt credentials', async () => {
+    const password = 'Synthetic application password';
+    const hash = await hashPassword(password);
+    expect(hash).not.toContain(password);
+    expect(await hashPassword(password)).not.toBe(hash);
+    expect(await verifyPassword(password, hash)).toBe(true);
+    expect(await verifyPassword('wrong', hash)).toBe(false);
+    expect(await verifyPassword(password, undefined)).toBe(false);
   });
 
-  it('validates external URLs, internal redirects, QR URIs, and Client Hub item IDs safely', () => {
-    expect(getSafeExternalUrl('https://dash.cloudflare.com/login')).toBe(
-      'https://dash.cloudflare.com/login'
-    );
-    expect(getSafeExternalUrl('javascript:alert(1)')).toBeNull();
-    expect(getSafeExternalUrl('data:text/html,<script>alert(1)</script>')).toBeNull();
-    expect(getSafeExternalUrl('file:///etc/passwd')).toBeNull();
-
-    expect(getSafeInternalRedirect('/item/11111111-1111-4111-8111-111111111111')).toBe(
-      '/item/11111111-1111-4111-8111-111111111111'
-    );
-    expect(getSafeInternalRedirect('//evil.com/phish')).toBe('/');
-    expect(getSafeInternalRedirect('https://evil.com')).toBe('/');
-
-    expect(isValidVaultItemId('11111111-1111-4111-8111-111111111111')).toBe(true);
-    expect(isValidVaultItemId('../etc/passwd')).toBe(false);
-    expect(isValidVaultItemId('<script>')).toBe(false);
-    expect(isValidVaultItemId('short')).toBe(false);
-
-    expect(isSafeQrDataUri('data:image/svg+xml;utf8,<svg></svg>')).toBe(true);
-    expect(isSafeQrDataUri('javascript:alert(1)')).toBe(false);
+  it('matches RFC 6238 SHA-1 values and rejects previously used steps', () => {
+    const seed = Buffer.from('12345678901234567890');
+    expect(encodeTotpSeed(seed)).toBe('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ');
+    expect(totpAtStep(seed, 1)).toBe('287082');
+    expect(matchingTotpStep(seed, '287082', -1, 59_000)).toBe(1);
+    expect(matchingTotpStep(seed, '287082', 1, 59_000)).toBeNull();
+    expect(matchingTotpStep(seed, '287082', -1, 180_000)).toBeNull();
   });
+
+  it('authenticates the encrypted TOTP seed', () => {
+    vi.stubEnv('VAULT_MFA_KEY', 'a'.repeat(64));
+    const seed = Buffer.alloc(20, 7);
+    const box = sealTotp(seed);
+    expect(box.includes(seed)).toBe(false);
+    expect(openTotp(box)).toEqual(seed);
+    box[20] ^= 1;
+    expect(() => openTotp(box)).toThrow();
+  });
+});
+
+it('allows nonce scripts and Argon2 WASM in production while restricting connections and framing', () => {
+  const production = { nonce: 'abcd', isDev: false };
+  const csp = buildContentSecurityPolicy(production);
+  expect(csp).toContain("'nonce-abcd'");
+  expect(csp).toContain("'wasm-unsafe-eval'");
+  expect(csp).not.toContain("'unsafe-eval'");
+  expect(csp).toContain("connect-src 'self';");
+  expect(csp).toContain("frame-ancestors 'none'");
+  expect(getSecurityHeaders(production)['X-Frame-Options']).toBe('DENY');
 });

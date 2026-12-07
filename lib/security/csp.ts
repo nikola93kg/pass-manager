@@ -1,6 +1,6 @@
 // ============================================================
 // CONTENT SECURITY POLICY & HTTP SECURITY HEADERS
-// Pure, testable header builder used by Next.js middleware.
+// Pure, testable header builder used by Next.js proxy.
 //
 // Notes on CSP decisions (also documented in SECURITY.md):
 // - 'wasm-unsafe-eval' is required by argon2-browser to instantiate
@@ -15,23 +15,13 @@
 export interface CspOptions {
   nonce: string;
   isDev: boolean;
-  supabaseUrl?: string;
 }
 
 export function buildContentSecurityPolicy({
   nonce,
   isDev,
-  supabaseUrl,
 }: CspOptions): string {
   const connectSources = ["'self'"];
-  if (supabaseUrl) {
-    try {
-      const origin = new URL(supabaseUrl).origin;
-      connectSources.push(origin);
-    } catch {
-      // ignore invalid URL
-    }
-  }
   if (isDev) {
     connectSources.push('ws:', 'wss:');
   }

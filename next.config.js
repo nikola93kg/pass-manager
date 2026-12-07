@@ -1,9 +1,10 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // Full Next.js server runtime enables middleware, CSP nonces,
+  // Full Next.js server runtime enables the proxy, CSP nonces,
   // server-side Auth/MFA API routes, rate limiting, and dynamic /item/[id] deep links.
   poweredByHeader: false,
   reactStrictMode: true,
+  experimental: { cpus: 2 },
   images: {
     unoptimized: true,
   },

@@ -1,120 +1,75 @@
-# Production Deployment Guide — `vault.nmarkdesigns.com`
+# Deploy Pass Vault on Hostinger Business
 
-> **Safety Rule:** Never commit `.env.local` or real credentials to Git. Never run production migrations or DNS changes without an offline encrypted vault backup first.
+Deploy the feature branch to a separate staging Node.js web app using an unused Hostinger temporary hostname and synthetic credentials. Production is planned for `vault.nmarkdesigns.com` after staging passes and the owner approves the deployment and any DNS change. The Client Hub and public website have separate hosting and identity boundaries.
 
----
+## Database and runtime requirements
 
-## 1. Recommended Hosting Architecture
+| Setting | Requirement |
+| --- | --- |
+| Runtime | Hostinger Business Node.js web app, Node.js 22.x, Next.js framework, repository root, build command `npm run build`, output `.next` |
+| Database | Dedicated Hostinger MariaDB, baseline tested with 10.11, InnoDB and `utf8mb4`. Use a separate schema and separate user for each environment |
+| Network | `DB_HOST=127.0.0.1` and `DB_PORT=3306` on Hostinger. Leave Remote MySQL access disabled for the SSH process below |
+| Packet and storage | `max_allowed_packet` at least 16 MiB. Budget for an active envelope and ten snapshots up to about 5.6 MB each, plus indexes and backups |
+| Database roles | Operator needs schema-scoped `CREATE, SELECT, INSERT, UPDATE, DELETE` and ability to create indexes and foreign keys defined by migrations. Runtime needs `SELECT, INSERT, UPDATE, DELETE` only. Use separate scoped users where hPanel supports it. If hPanel binds a single user to the database with DDL, record this as a staging exception and verify that it has no grants on other schemas |
+| Limits | Four connections per Node.js process. Confirm concurrent connection and process limits in hPanel |
+| UTC | SQL uses the database UTC clock for session expiry, rate windows and snapshot timestamps. Keep the Node.js host clock synchronized for TOTP |
 
-Because Pass Vault v2 uses Next.js Middleware (per-request CSP nonces + security headers), server-side Auth/MFA API routes, and dynamic `/item/[id]` routes, deploy on a **Node.js / Next.js server runtime** (e.g., **Vercel** or a hardened Node 22 container behind Cloudflare/Nginx) rather than static-only hosting (`output: 'export'` has been removed).
+Current hosting setup is documented in [Hostinger's Node.js deployment guide](https://www.hostinger.com/support/how-to-deploy-a-nodejs-website-in-hostinger/) and [database connection guide](https://www.hostinger.com/support/connecting-a-hostinger-mysql-database-to-a-node-js-application/).
 
-| Layer | Recommended Service |
-|---|---|
-| Web App + API | Vercel (Next.js 15) or Docker/Node 22 VPS |
-| Auth + Database | Supabase (PostgreSQL + Auth with TOTP MFA) |
-| DNS + TLS + Edge WAF | Cloudflare (Full Strict TLS, HSTS, Edge Rate Limiting) |
-| Production Domain | `https://vault.nmarkdesigns.com` |
+## Apply schema and enroll the administrator
 
----
+Create a new database and user in hPanel. Copy the actual prefixed database and user names. Check grants and `SELECT VERSION(), @@max_allowed_packet, DATABASE();` using that database user. Generate a different 32-byte hexadecimal `VAULT_MFA_KEY` for each environment with `openssl rand -hex 32`. Set it through the hPanel runtime settings and the owner's private local `.env.local` for enrollment. Restrict the local file to the owner. Store an offline copy of the key separately from database backups.
 
-## 2. Supabase Production Configuration
+On a trusted local terminal with Node.js 22 and dependencies installed, generate a MariaDB batch pinned to the exact `DB_NAME` in `.env.local`:
 
-1. **Create a dedicated Supabase project** (do not share tables or auth users with untrusted public apps).
-2. **Disable Public Sign-Ups:**
-   - In Supabase Dashboard → **Authentication → Providers → Email**:
-     - Disable **Enable Sign Ups** (or enable **Invite Only**).
-     - Enable **Confirm Email**.
-3. **Enable TOTP MFA:**
-   - In Supabase Dashboard → **Authentication → Multi-Factor Authentication**:
-     - Enable **TOTP (App Authenticator)**.
-4. **Create Your Sole Admin Account:**
-   - In Supabase Dashboard → **Authentication → Users → Invite User** (or Add User) with your admin email.
-   - Copy the generated **User UUID** (`ALLOWED_ADMIN_USER_ID`).
-5. **Apply Database Schema, RLS Policies & Hardened RPC:**
-   - Run [`supabase/migrations/001_init_vault.sql`](./supabase/migrations/001_init_vault.sql) followed by [`supabase/migrations/002_harden_upsert_rpc.sql`](./supabase/migrations/002_harden_upsert_rpc.sql) via Supabase SQL Editor or `supabase db push`.
-   - Verify RLS is enabled and forced on `public.vaults`, `public.vault_snapshots`, and `public.vault_audit_log`, and that `anon` has zero table/function grants.
-6. **Configure Auth URLs:**
-   - Site URL: `https://vault.nmarkdesigns.com`
-   - Redirect URLs: `https://vault.nmarkdesigns.com/**` (do not add wildcards for untrusted domains).
-
----
-
-## 3. Environment Variables
-
-Configure these variables in your hosting provider's encrypted secrets store (e.g., Vercel Production Environment Variables):
-
-| Variable | Scope | Value |
-|---|---|---|
-| `NEXT_PUBLIC_APP_URL` | Public | `https://vault.nmarkdesigns.com` |
-| `NEXT_PUBLIC_SUPABASE_URL` | Public | `https://<project-ref>.supabase.co` |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Public | Supabase project `anon` key (safe because RLS enforces `owner + aal2`) |
-| `ALLOWED_ADMIN_EMAIL` | **Server-only** | Your sole admin email address |
-| `ALLOWED_ADMIN_USER_ID` | **Server-only** | Your Supabase Auth admin User UUID |
-| `UPSTASH_REDIS_REST_URL` | **Server-only** | Upstash Redis REST URL for distributed multi-instance rate limiting |
-| `UPSTASH_REDIS_REST_TOKEN` | **Server-only** | Upstash Redis REST token |
-| `TRUSTED_PROXY_PROVIDER` | **Server-only** | `cloudflare`, `vercel`, `custom`, or `none` (default `none` ignores spoofable forwarded IP headers) |
-| `TRUSTED_PROXY_HOP_COUNT` | **Server-only** | Required only when `TRUSTED_PROXY_PROVIDER=custom` (default `1`) |
-| `ALLOW_LOCAL_ONLY_MODE` | **Server-only** | Keep `false` (default) in production so missing Supabase config fails closed (`503`). Set `true` only for an intentional local-only installation. |
-| `RATE_LIMIT_ALLOW_IN_MEMORY` | **Server-only** | Keep `false` on serverless; set `true` only on a single-node VPS without Redis |
-
-- **Never** set `SUPABASE_SERVICE_ROLE_KEY` in the app environment — the app intentionally does not use it so PostgreSQL RLS is never bypassed.
-- Check `GET https://vault.nmarkdesigns.com/api/health` after deployment to confirm `cloudSyncConfigured: true`, `distributedRateLimitConfigured: true`, and your expected `trustedProxyProvider`.
-
----
-
-## 4. DNS, TLS & Edge Hardening (`vault.nmarkdesigns.com`)
-
-1. **DNS Record:** Create a `CNAME` (or `A`) record for `vault.nmarkdesigns.com` pointing to your hosting target (e.g., `cname.vercel-dns.com`).
-2. **HTTPS Only:**
-   - Enforce automatic HTTP → HTTPS redirect at DNS/edge.
-   - Set Cloudflare SSL/TLS mode to **Full (Strict)**.
-   - Enable HSTS (already emitted by `middleware.ts`: `max-age=63072000; includeSubDomains; preload`).
-   - If proxied through Cloudflare, set `TRUSTED_PROXY_PROVIDER=cloudflare`; if deployed directly on Vercel without Cloudflare proxy, set `TRUSTED_PROXY_PROVIDER=vercel`.
-3. **Edge Rate Limiting (Defense-in-Depth alongside Upstash Redis):**
-   - Add a WAF rate-limit rule on `vault.nmarkdesigns.com/api/auth/*`: max 10 requests per 15 minutes per IP.
-   - Add a WAF rule on `vault.nmarkdesigns.com/api/vault*`: max 60 requests per 5 minutes per IP.
-4. **Protected Preview Deployments & Staging Verification:**
-   - Enable **Vercel Deployment Protection** (or equivalent auth gate) for all Preview branches.
-   - Use a separate staging Supabase project for Preview deployments — never point Preview branches at the production vault database!
-   - Run `npm run test:staging` against your staging Supabase project before promoting to production.
-
----
-
-## 5. Safe Migration from Legacy Hostinger Static Deployment
-
-When moving from `https://darkgoldenrod-crane-455058.hostingersite.com/` to `https://vault.nmarkdesigns.com`:
-
-1. Open the legacy deployment, unlock your vault, and click **Export Backup** to save your encrypted `.json` file locally (keep a second offline copy).
-2. Open `https://vault.nmarkdesigns.com`, sign in with your admin email/password, enroll TOTP MFA, and verify `aal2`.
-3. On the vault initialization screen, switch to **Restore Encrypted Backup**, upload the exported `.json` file, and enter your existing master password.
-4. The app will verify decryptability in memory, upgrade the envelope safely from Format v1 to Format v2 (with AES-GCM AAD), and sync the encrypted blob to Supabase.
-5. Verify all credentials on `vault.nmarkdesigns.com` and test unlocking from a second device before retiring the old Hostinger static site.
-
----
-
-## 6. Build & Verification Checklist
-
-Run before every release:
-
-```bash
-npm run typecheck
-npm run lint
-npm test
-npm run build
+```sh
+npm ci
+mkdir -m 700 ~/pass-vault-owner
+npm run db:migrate -- --sql ~/pass-vault-owner/pass-schema.sql
+npm run db:admin -- bootstrap --sql ~/pass-vault-owner/pass-owner.sql
 ```
 
-After deployment, verify with `curl -I https://vault.nmarkdesigns.com`:
-- `content-security-policy` contains `'nonce-...'` and `'wasm-unsafe-eval'` (no `'unsafe-inline'` in `script-src`)
-- `strict-transport-security`, `x-frame-options: DENY`, `x-content-type-options: nosniff`, `referrer-policy: no-referrer`, `x-robots-tag: noindex, nofollow, noarchive` are present
-- `GET /api/vault` without cookies returns `401 Unauthorized`
-- `GET /robots.txt` returns `Disallow: /`
+Choose a unique application password and confirm the TOTP enrollment with a live authenticator code in the owner terminal. Keep the enrollment terminal private, including any terminal recording and scrollback. The files refuse to overwrite existing files and are created with mode 0600. The owner file contains a password hash and encrypted TOTP seed. Keep both generated files outside the repository and web root.
 
----
+Use the hPanel SSH credentials and verify the SSH host-key fingerprint against hPanel. Upload the two files with SCP/SFTP to a private directory outside the website. In the SSH session, run the available MariaDB client locally, with the selected dedicated database. The bare `--password` flag prompts for the DB password.
 
-## 7. Rollback Strategy
+```sh
+mariadb --host=127.0.0.1 --user=PREFIX_VAULT_OPERATOR --password PREFIX_VAULT_DB < pass-schema.sql
+mariadb --host=127.0.0.1 --user=PREFIX_VAULT_OPERATOR --password PREFIX_VAULT_DB < pass-owner.sql
+```
 
-1. **Application Rollback:** Redeploy / promote the previous known-good deployment release in Vercel (or previous container image tag). Because Format v2 decryption is backward-compatible with Format v1, data integrity is preserved across patch rollbacks.
-2. **Database Rollback:**
-   - Enable **Supabase Point-in-Time Recovery (PITR)** / daily automated encrypted backups on the production project.
-   - Encrypted recovery snapshots are also stored in `public.vault_snapshots` and browser `localStorage['secure_vault_recovery_snapshots']`, plus your offline exported encrypted `.json` backups.
-   - Never run destructive `DROP TABLE` migrations on `public.vaults` in production; use additive migrations only.
+Stop if either command fails. Delete the owner SQL from both machines after verifying successful initialization. Use the command-line MariaDB client for the `DELIMITER` batch format and leave its default behavior of stopping on errors enabled. The schema batch is repeatable. The migration runner and the SSH batch both acquire a database-specific named lock and check the version ledger and SQL SHA-256 checksums. MariaDB commits DDL implicitly, so shipped migration statements use repeatable CREATE operations. Keep applied SQL files immutable.
+
+For a local database or a verified private DB connection, use `npm run db:migrate` and `npm run db:admin -- bootstrap` directly. A non-loopback database connection requires a trusted TLS CA file and hostname verification. Hostinger documents that npm deployment commands are managed through hPanel. The SSH path uses its [MariaDB client workflow](https://www.hostinger.com/support/5822386-common-ssh-commands-at-hostinger/).
+
+## Configure and deploy
+
+1. Use a new staging Node.js web app on the existing Business plan. Point it to the feature branch or upload a Git archive of the reviewed commit. Disable production auto-deploy during preparation.
+2. In the staging app's runtime variables, set the values from [.env.example](.env.example). Set `VAULT_APP_ORIGIN` to the exact external HTTPS origin, without a trailing slash. Set staging-only DB and MFA values. Use hPanel runtime settings for production secrets.
+3. Confirm that hPanel finishes the Next.js build and that the deployed app responds to `GET /api/health` with HTTP 200 after initialization. The endpoint returns a generic 503 when initialization or backend checks fail.
+4. Verify staging with the checklist below. Keep staging and production databases, application passwords, MFA keys and enrollment seeds separate.
+
+The app validates the full configured HTTPS Origin for mutations and ignores forwarded host/IP values for that decision. The proxy can forward to HTTP on loopback. Preserve the incoming browser `Origin` and `Sec-Fetch-Site` headers through the proxy. Do not cache app HTML, RSC responses, APIs or `Set-Cookie` responses.
+
+## Existing vaults and rollback
+
+1. In the existing trusted v2 deployment, reconcile pending edits. Export and verify encrypted backups using the original master password in an isolated browser profile. Export each old snapshot worth retaining. Preserve the legacy deployment and its database backup until cutover is accepted.
+2. Start with an empty dedicated MariaDB vault. On the same production origin, the app detects an existing browser cache and offers an explicit encrypted upload with an offline export first. A v2 upload retains the envelope’s authenticated revision and entry IDs. To move across origins, use the verified encrypted backup restore UI. Restore produces a fresh v2 envelope in the browser under the existing key and retains entry IDs. Opening a legacy v1 backup leaves it intact until an explicit restore or save.
+3. Verify entry count, a known stable entry link and a second browser. Keep the original encrypted export. Database backups contain active and recovery envelopes plus application authentication data. Store them encrypted and keep the MFA wrapping key separately. Test DB restore into an isolated schema. Revoke restored sessions before exposing the restored app and preserve the highest known valid encrypted revision.
+4. For rollback, export all new or unsynced encrypted vaults first. Stop writes before switching back. Reconcile both copies manually in an isolated profile and guard against the old deployment overwriting newer data. Keep the new database for a verified recovery.
+
+If the account password or authenticator is lost, the owner can use `npm run db:admin -- recover` on a private connection or generate `npm run db:admin -- recover --sql ./pass-owner-recovery.sql` for the SSH client. Recovery uses the existing account email, confirms a fresh code and replaces both authentication factors transactionally. It revokes all vault sessions and clears authentication attempt counters. Apply generated recovery SQL once and remove it afterward. The vault master password remains necessary to decrypt vault backups. Its recovery depends on access to a valid master password for at least one backup.
+
+## Staging gates
+
+- Verify the TLS chain, HTTP-to-HTTPS redirect, external Origin handling and SameSite=Strict, Secure, HttpOnly, host-only cookie flags with no Domain attribute.
+- Verify the login, pending MFA, verified MFA, logout and absolute session expiry paths. Confirm a stale token, wrong/expired/reused TOTP, sibling Origin, and anonymous vault access are rejected.
+- Inspect CSP on a production document, confirm framework script nonces, Argon2id WASM unlock and self-only connections. Confirm no public indexing or cross-origin framing.
+- Create and unlock synthetic entries in two browser profiles. Save, force a stale write, keep each encrypted copy, resolve the collision, then repeat with two tabs in the same browser.
+- Interrupt a save after the browser persists it. Reload and verify either the committed ciphertext or the unsynced local ciphertext survives. Download and restore both v1 and v2 fixtures and a cloud recovery snapshot.
+- Open a known `/item/{vaultItemId}` from the intended Client Hub navigation pattern. Check login, TOTP and local master-password gates in a fresh browser. Confirm no secrets appear in URLs, API payloads or provider logs.
+- Test a large synthetic envelope near the supported maximum and confirm the Hostinger reverse proxy, PHP-independent Node.js runtime and MariaDB limits permit it. Check app restarts and confirm limiter and session state remain in MariaDB.
+
+## Production DNS and TLS gates
+
+After approval and staging sign-off, provision the production app and dedicated DB. Inventory the existing vault subdomain routing and TLS, keep the previous rollback target and review only the proposed vault-subdomain change. Validate public resolution, HTTPS redirect, certificate SAN and chain, HSTS and no-store behavior. Remove staging-only users and artifacts from production inputs and repeat login, TOTP, unlock and encrypted backup checks with owner-controlled credentials.

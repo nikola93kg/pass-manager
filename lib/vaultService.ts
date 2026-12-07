@@ -21,7 +21,7 @@ import {
   ARGON2_PARALLEL,
 } from './crypto';
 import { generateVaultItemId } from './urlSafety';
-import { computeBlobFingerprint } from './syncReconcile';
+import { computeBlobFingerprint, sameEncryptedEnvelope } from './syncReconcile';
 import type {
   PlaintextVault,
   EncryptedVaultBlob,
@@ -119,6 +119,20 @@ export function loadBlob(): EncryptedVaultBlob | null {
   }
 }
 
+export function withLocalVaultWrite<T>(write: () => T): Promise<T> {
+  if (typeof navigator !== 'undefined' && navigator.locks) {
+    return navigator.locks.request('nmark-pass-vault-storage', write);
+  }
+  return Promise.resolve().then(write);
+}
+
+export function assertLocalBlobUnchanged(expected: EncryptedVaultBlob | null): void {
+  const actual = loadBlob();
+  if (sameEncryptedEnvelope(actual, expected)) return;
+  if (!actual) throw new Error('The local vault changed or was cleared in another tab. Reload before saving.');
+  throw new VaultRevisionConflictError(expected ? getBlobRevision(expected) : 0, getBlobRevision(actual), actual);
+}
+
 export function persistBlob(
   blob: EncryptedVaultBlob,
   options?: { expectedRevision?: number; force?: boolean }
@@ -129,6 +143,9 @@ export function persistBlob(
 
   if (!options?.force && options?.expectedRevision !== undefined) {
     const current = loadBlob();
+    if (!current && options.expectedRevision !== 0) {
+      throw new Error('The local vault was cleared in another tab. Reload before saving.');
+    }
     if (current) {
       const currentRev = getBlobRevision(current);
       if (currentRev !== options.expectedRevision) {
@@ -195,17 +212,19 @@ export function clearSyncMetadata(): void {
 }
 
 export async function markLocalUnsynced(blob: EncryptedVaultBlob): Promise<LocalSyncMetadata> {
-  const existing = loadSyncMetadata();
   const fp = await computeBlobFingerprint(blob);
-  const next: LocalSyncMetadata = {
-    hasUnsavedLocalChanges: true,
-    lastSyncedRevision: existing?.lastSyncedRevision ?? null,
-    lastSyncedFingerprint: existing?.lastSyncedFingerprint ?? null,
-    lastLocalFingerprint: fp,
-    updatedAt: new Date().toISOString(),
-  };
-  saveSyncMetadata(next);
-  return next;
+  return withLocalVaultWrite(() => {
+    const existing = loadSyncMetadata();
+    const next: LocalSyncMetadata = {
+      hasUnsavedLocalChanges: true,
+      lastSyncedRevision: existing?.lastSyncedRevision ?? null,
+      lastSyncedFingerprint: existing?.lastSyncedFingerprint ?? null,
+      lastLocalFingerprint: fp,
+      updatedAt: new Date().toISOString(),
+    };
+    if (sameEncryptedEnvelope(loadBlob(), blob)) saveSyncMetadata(next);
+    return next;
+  });
 }
 
 export async function markCloudSynced(blob: EncryptedVaultBlob): Promise<LocalSyncMetadata> {
@@ -217,7 +236,11 @@ export async function markCloudSynced(blob: EncryptedVaultBlob): Promise<LocalSy
     lastLocalFingerprint: fp,
     updatedAt: new Date().toISOString(),
   };
-  saveSyncMetadata(next);
+  await withLocalVaultWrite(() => {
+    // A delayed ACK from another tab cannot make a different local envelope
+    // look like it descends from this newly confirmed server revision.
+    if (sameEncryptedEnvelope(loadBlob(), blob)) saveSyncMetadata(next);
+  });
   return next;
 }
 
@@ -268,7 +291,7 @@ export function createRecoverySnapshot(
     try {
       localStorage.setItem(RECOVERY_SNAPSHOTS_KEY, JSON.stringify([snapshot]));
     } catch {
-      // Best-effort; don't block primary vault save
+      return null;
     }
   }
   return snapshot;
@@ -298,12 +321,15 @@ export async function createVault(masterPassword: string): Promise<{
     revision,
     updatedByDevice: getOrCreateDeviceId(),
   });
-  persistBlob(blob, { force: true });
+  await withLocalVaultWrite(() => {
+    assertLocalBlobUnchanged(null);
+    persistBlob(blob, { expectedRevision: 0 });
+  });
   return { key, vault, salt, revision, blob };
 }
 
 // ----------------------------------------------------------
-// unlockVault — Supports both v1 (auto-migrates safely to v2) & v2
+// unlockVault — Read v1 and v2 without rewriting the stored envelope
 // ----------------------------------------------------------
 
 export async function unlockVault(
@@ -315,7 +341,6 @@ export async function unlockVault(
   salt: Uint8Array;
   revision: number;
   blob: EncryptedVaultBlob;
-  migratedFromV1: boolean;
 }> {
   const blob = explicitBlob ?? loadBlob();
   if (!blob) throw new Error('No vault found.');
@@ -336,36 +361,12 @@ export async function unlockVault(
     throw err;
   }
 
-  // Transparent, safe v1 -> v2 upgrade (preserves encrypted v1 recovery snapshot first)
-  if (blob.version === 1 && !explicitBlob) {
-    createRecoverySnapshot('v1_migration', blob);
-    const upgradedBlob = await encryptVault(vault, key, salt, {
-      revision: 1,
-      updatedByDevice: getOrCreateDeviceId(),
-      kdfParams: {
-        memory: blob.kdf.memory,
-        iterations: blob.kdf.iterations,
-        parallelism: blob.kdf.parallelism,
-      },
-    });
-    persistBlob(upgradedBlob, { force: true });
-    return {
-      key,
-      vault,
-      salt,
-      revision: 1,
-      blob: upgradedBlob,
-      migratedFromV1: true,
-    };
-  }
-
   return {
     key,
     vault,
     salt,
     revision: getBlobRevision(blob),
     blob,
-    migratedFromV1: false,
   };
 }
 
@@ -405,22 +406,28 @@ export async function saveVault(
     expectedRevision?: number;
     nextRevision?: number;
     force?: boolean;
+    kdfParams?: EncryptedVaultBlob['kdf'];
+    expectedBlob?: EncryptedVaultBlob | null;
   }
 ): Promise<EncryptedVaultBlobV2> {
   const expectedRevision = options?.expectedRevision;
   const nextRevision =
     options?.nextRevision ?? (expectedRevision !== undefined ? expectedRevision + 1 : 1);
 
+  const previous = options?.expectedBlob === undefined ? loadBlob() : options.expectedBlob;
   const blob = await encryptVault(vault, key, salt, {
     revision: nextRevision,
+    kdfParams: options?.kdfParams ?? previous?.kdf,
     updatedByDevice: getOrCreateDeviceId(),
   });
 
-  persistBlob(blob, {
-    expectedRevision,
-    force: options?.force,
+  await withLocalVaultWrite(() => {
+    assertLocalBlobUnchanged(previous);
+    if (previous?.version === 1 && !createRecoverySnapshot('v1_migration', previous)) {
+      throw new Error('Could not preserve the legacy encrypted vault. Export it before making changes.');
+    }
+    persistBlob(blob, { expectedRevision, force: options?.force });
   });
-
   return blob;
 }
 
@@ -487,15 +494,12 @@ export async function verifyBackupImport(
 
 export async function commitVerifiedBackupImport(
   verified: VerifiedBackupResult,
-  options?: { nextRevision?: number }
+  options?: { nextRevision?: number; requireEmpty?: boolean }
 ): Promise<{
   blob: EncryptedVaultBlobV2;
   revision: number;
 }> {
-  // Always snapshot the current valid vault before overwriting
-  createRecoverySnapshot('import');
-
-  const current = loadBlob();
+  const current = options?.requireEmpty ? null : loadBlob();
   const baseRevision = Math.max(
     current ? getBlobRevision(current) : 0,
     getBlobRevision(verified.blob)
@@ -513,7 +517,13 @@ export async function commitVerifiedBackupImport(
     },
   });
 
-  persistBlob(upgraded, { force: true });
+  await withLocalVaultWrite(() => {
+    assertLocalBlobUnchanged(current);
+    if (current && !createRecoverySnapshot('import', current)) {
+      throw new Error('Could not preserve the current vault in an encrypted recovery snapshot.');
+    }
+    persistBlob(upgraded, { expectedRevision: current ? getBlobRevision(current) : 0 });
+  });
   return { blob: upgraded, revision: nextRevision };
 }
 
@@ -548,6 +558,7 @@ export async function restoreRecoverySnapshot(
 export function safeResetVault(): RecoverySnapshot | null {
   if (typeof window === 'undefined') return null;
   const snapshot = createRecoverySnapshot('reset');
+  if (!snapshot) return null;
   localStorage.removeItem(VAULT_STORAGE_KEY);
   clearSyncMetadata();
   return snapshot;
@@ -617,8 +628,6 @@ export async function changePassword(
   blob: EncryptedVaultBlobV2;
   revision: number;
 }> {
-  createRecoverySnapshot('password_change');
-
   const current = loadBlob();
   const baseRevision = expectedRevision ?? (current ? getBlobRevision(current) : 0);
   const nextRevision = baseRevision + 1;
@@ -635,8 +644,12 @@ export async function changePassword(
     updatedByDevice: getOrCreateDeviceId(),
   });
 
-  persistBlob(blob, {
-    expectedRevision: current ? getBlobRevision(current) : undefined,
+  await withLocalVaultWrite(() => {
+    assertLocalBlobUnchanged(current);
+    if (current && !createRecoverySnapshot('password_change', current)) {
+      throw new Error('Could not preserve the current vault in an encrypted recovery snapshot.');
+    }
+    persistBlob(blob, { expectedRevision: baseRevision });
   });
 
   return { key: newKey, salt: newSalt, blob, revision: nextRevision };

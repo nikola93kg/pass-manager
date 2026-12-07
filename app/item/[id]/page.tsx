@@ -4,7 +4,7 @@
 // Security Boundary:
 // - Validates the item ID format before passing it to VaultApp.
 // - NEVER returns credentials from the server or URL.
-// - Requires full Auth + MFA (in cloud mode) AND local Master
+// - Requires full Auth + MFA AND local Master
 //   Password unlock before opening the referenced entry.
 // ============================================================
 

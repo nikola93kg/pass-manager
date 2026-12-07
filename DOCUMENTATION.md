@@ -1,3 +1,5 @@
+> Historical v1 technical documentation. For current authentication, backup and Hostinger instructions, use [ARCHITECTURE.md](ARCHITECTURE.md) and [DEPLOYMENT.md](DEPLOYMENT.md).
+
 # Vault — Personal Password Manager
 ## Complete Technical Documentation
 

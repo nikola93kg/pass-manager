@@ -1,0 +1,25 @@
+CREATE TABLE IF NOT EXISTS pass_vaults (
+  admin_id TINYINT UNSIGNED NOT NULL PRIMARY KEY,
+  revision BIGINT UNSIGNED NOT NULL CHECK (revision BETWEEN 1 AND 9007199254740991),
+  envelope MEDIUMTEXT NOT NULL CHECK (JSON_VALID(envelope)),
+  FOREIGN KEY (admin_id) REFERENCES pass_admin (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS pass_snapshots (
+  id CHAR(36) CHARACTER SET ascii NOT NULL PRIMARY KEY,
+  admin_id TINYINT UNSIGNED NOT NULL,
+  reason VARCHAR(24) CHARACTER SET ascii NOT NULL,
+  format_version TINYINT UNSIGNED NOT NULL CHECK (format_version IN (1, 2)),
+  revision BIGINT UNSIGNED NOT NULL,
+  envelope MEDIUMTEXT NOT NULL CHECK (JSON_VALID(envelope)),
+  created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  INDEX pass_snapshots_owner (admin_id, created_at, id),
+  FOREIGN KEY (admin_id) REFERENCES pass_admin (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS pass_security_events (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  event VARCHAR(24) CHARACTER SET ascii NOT NULL,
+  occurred_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  INDEX pass_security_events_time (occurred_at)
+) ENGINE=InnoDB;

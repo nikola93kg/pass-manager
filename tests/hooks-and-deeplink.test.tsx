@@ -4,7 +4,7 @@ import { useInactivityLock } from '@/hooks/useInactivityLock';
 import { useClipboard } from '@/hooks/useClipboard';
 import VaultApp from '@/components/VaultApp';
 import { useVaultStore, resetWriteQueueForTests } from '@/store/vaultStore';
-import { createVault, saveVault } from '@/lib/vaultService';
+import { createVault, loadBlob, saveVault } from '@/lib/vaultService';
 import type { PlaintextVault } from '@/lib/types';
 
 function InactivityHarness() {
@@ -189,24 +189,23 @@ describe('Auto-Lock, Safe Clipboard & Client Hub Deep-Link Authorization', () =>
     expect(screen.queryByText(/Client Acme Hosting/)).not.toBeInTheDocument();
     unmount();
 
-    // 2. In Local Mode while locked: must show Unlock screen, NEVER credentials
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(
-        new Response(
-          JSON.stringify({
-            mode: 'local',
-            step: 'local_only',
-            userEmail: null,
-            userId: null,
-            aal: null,
-            hasTotpFactor: false,
-          }),
-          { status: 200, headers: { 'Content-Type': 'application/json' } }
-        )
-      )
-    );
+    // An account password alone only shows the authenticator challenge.
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+      mode: 'cloud', step: 'mfa_challenge', userEmail: 'admin@example.test', userId: '1',
+      aal: 'aal1', hasTotpFactor: true,
+    }))));
+    const pending = render(<VaultApp initialItemId={deepId} />);
+    expect(await screen.findByText(/Verify your authenticator/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Unlock Vault/i)).not.toBeInTheDocument();
+    pending.unmount();
 
+    const blob = loadBlob();
+    vi.stubGlobal('fetch', vi.fn(async (url) => new Response(JSON.stringify(
+      url === '/api/vault' ? { exists: true, blob, revision: 2 } : {
+        mode: 'cloud', step: 'authenticated', userEmail: 'admin@example.test', userId: '1',
+        aal: 'aal2', hasTotpFactor: true,
+      }
+    ))));
     render(<VaultApp initialItemId={deepId} />);
     await waitFor(() => {
       expect(screen.getByText(/Unlock Vault/i)).toBeInTheDocument();

@@ -9,7 +9,7 @@ import { useState } from 'react';
 import { AlertTriangle, Download, RefreshCw, ShieldAlert } from 'lucide-react';
 import { useVaultStore } from '@/store/vaultStore';
 import { decryptVault, base64ToBuf, deriveKey } from '@/lib/crypto';
-import { exportVault, triggerDownload } from '@/lib/vaultService';
+import { exportVault, loadBlob, triggerDownload } from '@/lib/vaultService';
 
 export default function ConflictModal() {
   const {
@@ -37,6 +37,9 @@ export default function ConflictModal() {
     setError('');
     setBusy(true);
     try {
+      const reviewedLocal = loadBlob();
+      const generation = useVaultStore.getState().lockGeneration;
+      const salt = base64ToBuf(conflict.remoteBlob.kdf.salt);
       let keyToUse = cryptoKey;
       if (needPassword) {
         if (!masterPw) {
@@ -44,7 +47,6 @@ export default function ConflictModal() {
           setBusy(false);
           return;
         }
-        const salt = base64ToBuf(conflict.remoteBlob.kdf.salt);
         keyToUse = await deriveKey(masterPw, salt, {
           memory: conflict.remoteBlob.kdf.memory,
           iterations: conflict.remoteBlob.kdf.iterations,
@@ -58,16 +60,15 @@ export default function ConflictModal() {
         return;
       }
 
+      let remoteVault;
       try {
-        const remoteVault = await decryptVault(conflict.remoteBlob, keyToUse);
-        await resolveConflictAcceptRemote(remoteVault, conflict.remoteBlob);
+        remoteVault = await decryptVault(conflict.remoteBlob, keyToUse);
       } catch {
-        // Remote vault may have been re-keyed with a new master password
         setNeedPassword(true);
-        setError(
-          'Could not decrypt remote revision with current session key. Enter its master password.'
-        );
+        setError('Could not decrypt the selected revision. Enter its master password.');
+        return;
       }
+      await resolveConflictAcceptRemote(remoteVault, conflict.remoteBlob, keyToUse, salt, reviewedLocal, generation);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to load remote vault.');
     } finally {

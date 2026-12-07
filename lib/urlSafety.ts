@@ -23,7 +23,7 @@ export function getSafeExternalUrl(raw: string): string | null {
     if (!ALLOWED_EXTERNAL_PROTOCOLS.has(parsed.protocol)) {
       return null;
     }
-    if (!parsed.hostname) return null;
+    if (!parsed.hostname || parsed.username || parsed.password) return null;
     return parsed.toString();
   } catch {
     return null;
@@ -64,14 +64,6 @@ export function isValidVaultItemId(id: string | null | undefined): id is string 
 }
 
 /**
- * Validates that a TOTP QR code URI returned by Supabase Auth is strictly an SVG data URI.
- */
-export function isSafeQrDataUri(uri: string | null | undefined): uri is string {
-  if (typeof uri !== 'string') return false;
-  return uri.startsWith('data:image/svg+xml;');
-}
-
-/**
  * Generates a CSPRNG UUIDv4 using Web Crypto (no external uuid dependency).
  */
 export function generateVaultItemId(): string {
@@ -84,4 +76,8 @@ export function generateVaultItemId(): string {
   bytes[8] = (bytes[8] & 0x3f) | 0x80; // variant RFC 4122
   const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+export function getVaultItemLink(id: string): string {
+  return new URL(`/item/${encodeURIComponent(id)}`, window.location.origin).href;
 }
