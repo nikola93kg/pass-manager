@@ -10,14 +10,14 @@ const config: Config = {
     extend: {
       colors: {
         vault: {
-          bg: "#0b0912",
-          surface: "#13101e",
-          elevated: "#1c172b",
-          border: "#2c2542",
+          bg: "#09090c",
+          surface: "#0f0f14",
+          elevated: "#17171f",
+          border: "#23232e",
           accent: "#a78bfa",
           "accent-hover": "#b89eff",
-          soft: "#f5f3ff",
-          muted: "#a49bb8",
+          soft: "#f4f4f6",
+          muted: "#8f8f9d",
         },
       },
       fontFamily: {

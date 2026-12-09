@@ -347,25 +347,25 @@ export default function SettingsPanel() {
     <div className="flex-1 overflow-y-auto p-4 sm:p-6">
       <div className="max-w-2xl mx-auto space-y-6 pb-8">
         <div>
-          <h2 className="text-xl font-semibold text-vault-soft tracking-tight">
+          <h2 className="text-xl font-semibold text-zinc-50 tracking-[-0.02em]">
             Security &amp; Settings
           </h2>
-          <p className="text-xs text-vault-muted mt-1 leading-relaxed">
+          <p className="text-xs text-zinc-400 mt-1 leading-relaxed">
             All vault changes are encrypted locally with AES-256-GCM (AAD) before storage.
           </p>
         </div>
 
         {/* Auto-Lock & Session Security */}
-        <section className="bg-vault-surface border border-vault-border rounded-2xl p-5 sm:p-6 space-y-4">
-          <div className="flex items-center gap-2 text-sm font-semibold text-vault-soft">
-            <Lock className="w-4 h-4 text-vault-accent" />
+        <section className="bg-[#0d0d12] border border-white/[0.08] rounded-xl p-5 sm:p-6 space-y-4">
+          <div className="flex items-center gap-2 text-sm font-medium text-zinc-100">
+            <Lock className="w-4 h-4 text-violet-400" />
             Auto-Lock &amp; Clipboard Security
           </div>
 
           <div>
-            <label className="block text-sm text-vault-muted mb-1.5">
+            <label className="block text-sm text-zinc-400 mb-1.5">
               Lock after inactivity:{' '}
-              <span className="text-vault-soft font-mono">{autoLock} min</span>
+              <span className="text-zinc-100 font-mono tabular-nums">{autoLock} min</span>
             </label>
             <input
               type="range"
@@ -373,14 +373,14 @@ export default function SettingsPanel() {
               max={60}
               value={autoLock}
               onChange={(e) => setAutoLock(Number(e.target.value))}
-              className="w-full accent-vault-accent"
+              className="w-full accent-violet-400"
             />
           </div>
 
           <div>
-            <label className="block text-sm text-vault-muted mb-1.5">
+            <label className="block text-sm text-zinc-400 mb-1.5">
               Best-effort clipboard clear after:{' '}
-              <span className="text-vault-soft font-mono">{clipClear}s</span>
+              <span className="text-zinc-100 font-mono tabular-nums">{clipClear}s</span>
             </label>
             <input
               type="range"
@@ -388,14 +388,14 @@ export default function SettingsPanel() {
               max={120}
               value={clipClear}
               onChange={(e) => setClipClear(Number(e.target.value))}
-              className="w-full accent-vault-accent"
+              className="w-full accent-violet-400"
             />
           </div>
 
           <div>
-            <label className="block text-sm text-vault-muted mb-1.5">
+            <label className="block text-sm text-zinc-400 mb-1.5">
               Auto-hide revealed passwords after:{' '}
-              <span className="text-vault-soft font-mono">{autoHide}s</span>
+              <span className="text-zinc-100 font-mono tabular-nums">{autoHide}s</span>
             </label>
             <input
               type="range"
@@ -403,7 +403,7 @@ export default function SettingsPanel() {
               max={120}
               value={autoHide}
               onChange={(e) => setAutoHide(Number(e.target.value))}
-              className="w-full accent-vault-accent"
+              className="w-full accent-violet-400"
             />
           </div>
 
@@ -412,11 +412,11 @@ export default function SettingsPanel() {
               type="checkbox"
               checked={lockOnBlur}
               onChange={(e) => setLockOnBlur(e.target.checked)}
-              className="mt-1 rounded border-vault-border bg-vault-bg accent-vault-accent"
+              className="mt-1 rounded border-white/[0.15] bg-white/[0.04] accent-violet-400"
             />
-            <span className="text-sm text-vault-soft">
+            <span className="text-sm text-zinc-200">
               Lock immediately when switching tabs or windows
-              <span className="block text-xs text-vault-muted mt-0.5">
+              <span className="block text-xs text-zinc-400 mt-0.5">
                 Off by default so you can switch windows to paste credentials or pick backup files.
               </span>
             </span>
@@ -425,7 +425,7 @@ export default function SettingsPanel() {
           {settingsError && <p className="text-sm text-red-400">{settingsError}</p>}
           <button
             onClick={handleSaveSettings}
-            className="flex items-center gap-2 bg-vault-accent hover:bg-vault-accent-hover text-vault-bg text-sm font-semibold px-4 py-2.5 rounded-xl transition-colors"
+            className="flex items-center gap-2 bg-[#f4f2f8] hover:bg-white text-[#09090b] text-sm font-medium px-4 h-10 rounded-[10px] transition-colors"
           >
             <Save className="w-4 h-4" />
             {settingsSaved ? 'Saved!' : 'Save Security Settings'}
@@ -433,9 +433,9 @@ export default function SettingsPanel() {
         </section>
 
         {/* Change Master Password */}
-        <section className="bg-vault-surface border border-vault-border rounded-2xl p-5 sm:p-6">
-          <div className="flex items-center gap-2 text-sm font-semibold text-vault-soft mb-4">
-            <ShieldCheck className="w-4 h-4 text-vault-accent" />
+        <section className="bg-[#0d0d12] border border-white/[0.08] rounded-xl p-5 sm:p-6">
+          <div className="flex items-center gap-2 text-sm font-medium text-zinc-100 mb-4">
+            <ShieldCheck className="w-4 h-4 text-violet-400" />
             Rotate Master Password
           </div>
           <form onSubmit={handleChangePassword} className="space-y-3">
@@ -445,13 +445,13 @@ export default function SettingsPanel() {
                 value={currentPw}
                 onChange={(e) => setCurrentPw(e.target.value)}
                 placeholder="Current master password"
-                className="w-full bg-vault-bg border border-vault-border rounded-xl px-4 py-2.5 pr-10 text-vault-soft placeholder-vault-muted/50 focus:outline-none focus:border-vault-accent text-sm"
+                className="w-full h-11 bg-white/[0.035] border border-white/[0.10] rounded-[10px] px-3.5 pr-11 text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-violet-400/80 text-sm"
                 autoComplete="current-password"
               />
               <button
                 type="button"
                 onClick={() => setShowCurrentPw((v) => !v)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-vault-muted hover:text-vault-soft"
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-zinc-400 hover:text-zinc-100"
                 aria-label={showCurrentPw ? 'Hide current password' : 'Show current password'}
               >
                 {showCurrentPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -463,13 +463,13 @@ export default function SettingsPanel() {
                 value={newPw}
                 onChange={(e) => setNewPw(e.target.value)}
                 placeholder="New master password (min. 12 characters)"
-                className="w-full bg-vault-bg border border-vault-border rounded-xl px-4 py-2.5 pr-10 text-vault-soft placeholder-vault-muted/50 focus:outline-none focus:border-vault-accent text-sm"
+                className="w-full h-11 bg-white/[0.035] border border-white/[0.10] rounded-[10px] px-3.5 pr-11 text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-violet-400/80 text-sm"
                 autoComplete="new-password"
               />
               <button
                 type="button"
                 onClick={() => setShowNewPw((v) => !v)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-vault-muted hover:text-vault-soft"
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-zinc-400 hover:text-zinc-100"
                 aria-label={showNewPw ? 'Hide new password' : 'Show new password'}
               >
                 {showNewPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -480,7 +480,7 @@ export default function SettingsPanel() {
               value={confirmPw}
               onChange={(e) => setConfirmPw(e.target.value)}
               placeholder="Confirm new master password"
-              className="w-full bg-vault-bg border border-vault-border rounded-xl px-4 py-2.5 text-vault-soft placeholder-vault-muted/50 focus:outline-none focus:border-vault-accent text-sm"
+              className="w-full h-11 bg-white/[0.035] border border-white/[0.10] rounded-[10px] px-3.5 text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-violet-400/80 text-sm"
               autoComplete="new-password"
             />
             {changePwError && <p className="text-sm text-red-400">{changePwError}</p>}
@@ -492,10 +492,10 @@ export default function SettingsPanel() {
             <button
               type="submit"
               disabled={changePwLoading || !currentPw || !newPw || !confirmPw}
-              className="flex items-center gap-2 bg-vault-accent hover:bg-vault-accent-hover disabled:bg-vault-elevated disabled:text-vault-muted text-vault-bg text-sm font-semibold px-4 py-2.5 rounded-xl transition-colors"
+              className="flex items-center gap-2 bg-[#f4f2f8] hover:bg-white disabled:bg-white/[0.08] disabled:text-zinc-500 text-[#09090b] text-sm font-medium px-4 h-10 rounded-[10px] transition-colors"
             >
               {changePwLoading ? (
-                <div className="w-4 h-4 border-2 border-vault-bg border-t-transparent rounded-full animate-spin" />
+                <div className="w-4 h-4 border-2 border-[#09090b] border-t-transparent rounded-full animate-spin" />
               ) : (
                 <ShieldCheck className="w-4 h-4" />
               )}
@@ -505,51 +505,51 @@ export default function SettingsPanel() {
         </section>
 
         {/* Verified Backup & Restore */}
-        <section className="bg-vault-surface border border-vault-border rounded-2xl p-5 sm:p-6 space-y-4">
-          <div className="flex items-center gap-2 text-sm font-semibold text-vault-soft">
-            <Download className="w-4 h-4 text-vault-accent" />
+        <section className="bg-[#0d0d12] border border-white/[0.08] rounded-xl p-5 sm:p-6 space-y-4">
+          <div className="flex items-center gap-2 text-sm font-medium text-zinc-100">
+            <Download className="w-4 h-4 text-violet-400" />
             Encrypted Backup &amp; Verified Import
           </div>
 
           <div className="space-y-3">
-            <p className="text-xs text-vault-muted leading-relaxed">
-              Backups export your <strong className="text-vault-soft">encrypted envelope only</strong>{' '}
+            <p className="text-xs text-zinc-400 leading-relaxed">
+              Backups export your <strong className="text-zinc-200">encrypted envelope only</strong>{' '}
               (Format v2). Before any import replaces your current vault, you must verify its
               master password and an encrypted recovery snapshot is saved automatically.
             </p>
             <div className="flex flex-wrap gap-2">
               <button
                 onClick={handleExport}
-                className="flex items-center gap-2 bg-vault-elevated hover:bg-vault-border text-vault-soft text-sm font-medium px-4 py-2.5 rounded-xl border border-vault-border transition-colors"
+                className="flex items-center gap-2 bg-white/[0.05] hover:bg-white/[0.09] text-zinc-100 text-sm font-medium px-4 h-10 rounded-[10px] border border-white/[0.09] transition-colors"
               >
-                <Download className="w-4 h-4 text-vault-accent" />
+                <Download className="w-4 h-4 text-violet-300" />
                 Export Encrypted Backup
               </button>
               <button
                 type="button"
                 onClick={() => void handleCreateManualSnapshot()}
                 disabled={snapshotBusy}
-                className="flex items-center gap-2 bg-vault-bg hover:bg-vault-elevated text-vault-muted hover:text-vault-soft text-sm font-medium px-4 py-2.5 rounded-xl border border-vault-border transition-colors"
+                className="flex items-center gap-2 bg-white/[0.03] hover:bg-white/[0.07] text-zinc-300 hover:text-zinc-100 text-sm font-medium px-4 h-10 rounded-[10px] border border-white/[0.08] transition-colors"
               >
-                <History className="w-4 h-4 text-vault-accent" />
+                <History className="w-4 h-4 text-violet-300" />
                 Save Recovery Snapshot
               </button>
               {syncMode === 'cloud' && (
                 <button
                   type="button"
                   onClick={handleManualCloudPush}
-                  className="flex items-center gap-2 bg-vault-bg hover:bg-vault-elevated text-vault-muted hover:text-vault-soft text-sm font-medium px-4 py-2.5 rounded-xl border border-vault-border transition-colors"
+                  className="flex items-center gap-2 bg-white/[0.03] hover:bg-white/[0.07] text-zinc-300 hover:text-zinc-100 text-sm font-medium px-4 h-10 rounded-[10px] border border-white/[0.08] transition-colors"
                 >
-                  <CloudUpload className="w-4 h-4 text-vault-accent" />
+                  <CloudUpload className="w-4 h-4 text-violet-300" />
                   Push to Cloud
                 </button>
               )}
             </div>
             {cloudMigrateMsg && (
-              <p className="text-xs text-vault-accent">{cloudMigrateMsg}</p>
+              <p className="text-xs text-violet-300">{cloudMigrateMsg}</p>
             )}
 
-            <div className="border-t border-vault-border pt-4 space-y-3">
+            <div className="border-t border-white/[0.07] pt-4 space-y-3">
               <input
                 ref={fileRef}
                 type="file"
@@ -560,33 +560,33 @@ export default function SettingsPanel() {
               <button
                 type="button"
                 onClick={() => fileRef.current?.click()}
-                className="flex items-center gap-2 bg-vault-elevated hover:bg-vault-border text-vault-soft text-sm font-medium px-4 py-2.5 rounded-xl border border-vault-border transition-colors"
+                className="flex items-center gap-2 bg-white/[0.05] hover:bg-white/[0.09] text-zinc-100 text-sm font-medium px-4 h-10 rounded-[10px] border border-white/[0.09] transition-colors"
               >
-                <Upload className="w-4 h-4 text-vault-accent" />
+                <Upload className="w-4 h-4 text-violet-300" />
                 {pendingImportName ? `Selected: ${pendingImportName}` : 'Select Encrypted Backup to Import'}
               </button>
 
               {pendingImportJson && !verifiedPreview && (
                 <form
                   onSubmit={handleVerifyImport}
-                  className="bg-vault-bg border border-vault-border rounded-xl p-4 space-y-3"
+                  className="bg-[#07070a] border border-white/[0.08] rounded-[10px] p-4 space-y-3"
                 >
-                  <p className="text-xs text-vault-muted">
-                    Step 1: Enter the master password of <strong className="text-vault-soft">{pendingImportName}</strong> to verify decryptability before replacing your current vault.
+                  <p className="text-xs text-zinc-400">
+                    Step 1: Enter the master password of <strong className="text-zinc-200">{pendingImportName}</strong> to verify decryptability before replacing your current vault.
                   </p>
                   <input
                     type="password"
                     value={importPw}
                     onChange={(e) => setImportPw(e.target.value)}
                     placeholder="Backup master password"
-                    className="w-full bg-vault-surface border border-vault-border rounded-lg px-3.5 py-2 text-sm text-vault-soft focus:outline-none focus:border-vault-accent"
+                    className="w-full h-10 bg-white/[0.035] border border-white/[0.10] rounded-lg px-3.5 text-sm text-zinc-100 focus:outline-none focus:border-violet-400/80"
                     required
                   />
                   <div className="flex gap-2">
                     <button
                       type="submit"
                       disabled={importBusy || !importPw}
-                      className="bg-vault-accent hover:bg-vault-accent-hover disabled:opacity-50 text-vault-bg text-xs font-semibold px-4 py-2 rounded-lg"
+                      className="bg-[#f4f2f8] hover:bg-white disabled:opacity-50 text-[#09090b] text-xs font-medium px-4 h-9 rounded-lg"
                     >
                       {importBusy ? 'Verifying...' : 'Verify Backup'}
                     </button>
@@ -597,7 +597,7 @@ export default function SettingsPanel() {
                         setPendingImportName('');
                         setImportPw('');
                       }}
-                      className="text-xs text-vault-muted hover:text-vault-soft px-3 py-2"
+                      className="text-xs text-zinc-400 hover:text-zinc-100 px-3 py-2"
                     >
                       Cancel
                     </button>
@@ -606,7 +606,7 @@ export default function SettingsPanel() {
               )}
 
               {verifiedPreview && (
-                <div className="bg-emerald-950/30 border border-emerald-600/50 rounded-xl p-4 space-y-3">
+                <div className="bg-emerald-500/10 border border-emerald-500/25 rounded-[10px] p-4 space-y-3">
                   <p className="text-xs text-emerald-200">
                     Backup verified! Format v{verifiedPreview.sourceVersion} containing{' '}
                     <strong>{verifiedPreview.itemCount} entries</strong>. Your existing vault
@@ -617,14 +617,14 @@ export default function SettingsPanel() {
                       type="button"
                       disabled={importBusy}
                       onClick={handleCommitImport}
-                      className="bg-emerald-500 hover:bg-emerald-400 text-vault-bg text-xs font-semibold px-4 py-2 rounded-lg"
+                      className="bg-emerald-400 hover:bg-emerald-300 text-[#09090b] text-xs font-semibold px-4 h-9 rounded-lg"
                     >
                       {importBusy ? 'Restoring...' : 'Confirm & Replace Active Vault'}
                     </button>
                     <button
                       type="button"
                       onClick={() => setVerifiedPreview(null)}
-                      className="text-xs text-vault-muted hover:text-vault-soft px-3 py-2"
+                      className="text-xs text-zinc-400 hover:text-zinc-100 px-3 py-2"
                     >
                       Cancel
                     </button>
@@ -644,32 +644,32 @@ export default function SettingsPanel() {
             type="button"
             disabled={snapshotBusy}
             onClick={() => void handleLoadCloudSnapshots()}
-            className="min-h-[40px] rounded-xl bg-vault-surface hover:bg-vault-elevated border border-vault-border px-4 py-2 text-sm font-medium text-vault-soft transition-colors"
+            className="h-10 rounded-[10px] bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] px-4 text-sm font-medium text-zinc-200 transition-colors"
           >
             Load cloud recovery snapshots
           </button>
-          {snapshotMessage && <p role="status" className="text-xs text-vault-muted">{snapshotMessage}</p>}
+          {snapshotMessage && <p role="status" className="text-xs text-zinc-400">{snapshotMessage}</p>}
         </div>
         {snapshots.length + cloudSnapshots.length > 0 && (
-          <section className="bg-vault-surface border border-vault-border rounded-2xl p-5 sm:p-6 space-y-3">
-            <div className="flex items-center gap-2 text-sm font-semibold text-vault-soft">
-              <History className="w-4 h-4 text-vault-accent" />
+          <section className="bg-[#0d0d12] border border-white/[0.08] rounded-xl p-5 sm:p-6 space-y-3">
+            <div className="flex items-center gap-2 text-sm font-medium text-zinc-100">
+              <History className="w-4 h-4 text-violet-400" />
               Encrypted Recovery Snapshots ({snapshots.length + cloudSnapshots.length})
             </div>
-            <p className="text-xs text-vault-muted">
+            <p className="text-xs text-zinc-400">
               Automatic encrypted restore points created before risky operations.
             </p>
             <div className="space-y-2">
               {[...snapshots, ...cloudSnapshots].map((snap, index) => (
                 <div
                   key={`${index}-${snap.createdAt}-${snap.reason}`}
-                  className="flex items-center justify-between gap-3 bg-vault-bg border border-vault-border rounded-xl px-3.5 py-2.5 text-xs"
+                  className="flex items-center justify-between gap-3 bg-[#07070a] border border-white/[0.08] rounded-[10px] px-3.5 py-2.5 text-xs"
                 >
                   <div>
-                    <p className="text-vault-soft font-medium capitalize">
+                    <p className="text-zinc-200 font-medium capitalize">
                       {snap.reason.replace('_', ' ')} · v{snap.blob.version}
                     </p>
-                    <p className="text-vault-muted">
+                    <p className="text-zinc-500">
                       {new Date(snap.createdAt).toLocaleString()}
                     </p>
                   </div>
@@ -680,7 +680,7 @@ export default function SettingsPanel() {
                       setRestoreError('');
                       setRestorePw('');
                     }}
-                    className="px-3 py-1.5 rounded-lg bg-vault-elevated hover:bg-vault-border text-vault-accent font-medium"
+                    className="px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.10] text-violet-300 font-medium"
                   >
                     Restore
                   </button>
@@ -691,9 +691,9 @@ export default function SettingsPanel() {
             {restoreTarget && (
               <form
                 onSubmit={handleRestoreSnapshot}
-                className="bg-vault-bg border border-vault-accent/40 rounded-xl p-4 space-y-3 mt-2"
+                className="bg-[#07070a] border border-violet-400/30 rounded-[10px] p-4 space-y-3 mt-2"
               >
-                <p className="text-xs text-vault-soft">
+                <p className="text-xs text-zinc-200">
                   Enter the master password for the snapshot from{' '}
                   <strong>{new Date(restoreTarget.createdAt).toLocaleString()}</strong>:
                 </p>
@@ -702,7 +702,7 @@ export default function SettingsPanel() {
                   value={restorePw}
                   onChange={(e) => setRestorePw(e.target.value)}
                   placeholder="Snapshot master password"
-                  className="w-full bg-vault-surface border border-vault-border rounded-lg px-3.5 py-2 text-sm text-vault-soft focus:outline-none focus:border-vault-accent"
+                  className="w-full h-10 bg-white/[0.035] border border-white/[0.10] rounded-lg px-3.5 text-sm text-zinc-100 focus:outline-none focus:border-violet-400/80"
                   required
                 />
                 {restoreError && <p className="text-xs text-red-400">{restoreError}</p>}
@@ -710,14 +710,14 @@ export default function SettingsPanel() {
                   <button
                     type="submit"
                     disabled={restoreBusy || !restorePw}
-                    className="bg-vault-accent hover:bg-vault-accent-hover text-vault-bg text-xs font-semibold px-4 py-2 rounded-lg"
+                    className="bg-[#f4f2f8] hover:bg-white text-[#09090b] text-xs font-medium px-4 h-9 rounded-lg"
                   >
                     {restoreBusy ? 'Verifying...' : 'Verify & Restore Snapshot'}
                   </button>
                   <button
                     type="button"
                     onClick={() => setRestoreTarget(null)}
-                    className="text-xs text-vault-muted hover:text-vault-soft px-3 py-2"
+                    className="text-xs text-zinc-400 hover:text-zinc-100 px-3 py-2"
                   >
                     Cancel
                   </button>
@@ -728,12 +728,12 @@ export default function SettingsPanel() {
         )}
 
         {/* Safe Reset Danger Zone */}
-        <section className="bg-vault-surface border border-red-900/50 rounded-2xl p-5 sm:p-6 space-y-3">
-          <div className="flex items-center gap-2 text-sm font-semibold text-red-300">
+        <section className="bg-[#0d0d12] border border-red-500/20 rounded-xl p-5 sm:p-6 space-y-3">
+          <div className="flex items-center gap-2 text-sm font-medium text-red-300">
             <AlertTriangle className="w-4 h-4 text-red-400" />
             Safe Local Vault Reset
           </div>
-          <p className="text-xs text-vault-muted leading-relaxed">
+          <p className="text-xs text-zinc-400 leading-relaxed">
             Resets the active local vault in this browser. An encrypted recovery snapshot is
             automatically stored before clearing, and exporting an offline backup first is
             strongly recommended.
@@ -742,18 +742,18 @@ export default function SettingsPanel() {
             <button
               type="button"
               onClick={() => setConfirmResetOpen(true)}
-              className="flex items-center gap-2 bg-red-950/60 hover:bg-red-900/60 border border-red-700/60 text-red-200 text-xs font-medium px-4 py-2 rounded-xl transition-colors"
+              className="flex items-center gap-2 bg-red-500/10 hover:bg-red-500/20 border border-red-500/25 text-red-200 text-xs font-medium px-4 h-9 rounded-[10px] transition-colors"
             >
               <Trash2 className="w-3.5 h-3.5" />
               Begin Safe Reset...
             </button>
           ) : (
-            <div className="bg-red-950/30 border border-red-800/60 rounded-xl p-4 space-y-3">
+            <div className="bg-red-500/[0.07] border border-red-500/25 rounded-[10px] p-4 space-y-3">
               {!exportedBeforeReset && (
                 <button
                   type="button"
                   onClick={handleExport}
-                  className="text-xs text-vault-accent hover:underline flex items-center gap-1.5"
+                  className="text-xs text-violet-300 hover:underline flex items-center gap-1.5"
                 >
                   <Download className="w-3.5 h-3.5" />
                   Download encrypted backup before resetting
@@ -764,14 +764,14 @@ export default function SettingsPanel() {
                 value={resetPhrase}
                 onChange={(e) => setResetPhrase(e.target.value)}
                 placeholder='Type "RESET VAULT" to confirm'
-                className="w-full bg-vault-bg border border-red-800/60 rounded-lg px-3 py-2 text-xs text-vault-soft"
+                className="w-full h-9 bg-[#07070a] border border-red-500/30 rounded-lg px-3 text-xs text-zinc-100"
               />
               <div className="flex gap-2">
                 <button
                   type="button"
                   disabled={resetPhrase !== 'RESET VAULT'}
                   onClick={handleSafeReset}
-                  className="bg-red-600 hover:bg-red-500 disabled:opacity-40 text-white text-xs font-semibold px-4 py-2 rounded-lg"
+                  className="bg-red-600 hover:bg-red-500 disabled:opacity-40 text-white text-xs font-medium px-4 h-9 rounded-lg"
                 >
                   Confirm Local Reset
                 </button>
@@ -781,7 +781,7 @@ export default function SettingsPanel() {
                     setConfirmResetOpen(false);
                     setResetPhrase('');
                   }}
-                  className="text-xs text-vault-muted hover:text-vault-soft px-3 py-2"
+                  className="text-xs text-zinc-400 hover:text-zinc-100 px-3 py-2"
                 >
                   Cancel
                 </button>
@@ -791,9 +791,9 @@ export default function SettingsPanel() {
         </section>
 
         {/* Crypto info */}
-        <section className="bg-vault-surface/50 border border-vault-border rounded-2xl p-4">
-          <p className="text-xs text-vault-muted leading-relaxed">
-            <strong className="text-vault-soft">Cryptography:</strong> Format v2 · AES-256-GCM
+        <section className="bg-[#0a0a0e] border border-white/[0.06] rounded-xl p-4">
+          <p className="text-xs text-zinc-400 leading-relaxed">
+            <strong className="text-zinc-200">Cryptography:</strong> Format v2 · AES-256-GCM
             with authenticated envelope metadata (AAD) + Argon2id (64 MiB, 3 iterations, 1
             lane). Master passwords never leave this browser.
           </p>

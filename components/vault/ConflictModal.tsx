@@ -104,30 +104,30 @@ export default function ConflictModal() {
       aria-modal="true"
       aria-labelledby="conflict-title"
     >
-      <div className="bg-vault-surface border border-amber-500/50 rounded-t-2xl sm:rounded-2xl w-full max-w-lg max-h-[92dvh] overflow-y-auto p-5 sm:p-6 space-y-5 shadow-2xl shadow-black/70">
+      <div className="bg-[#0d0d12] border border-amber-500/35 rounded-t-2xl sm:rounded-2xl w-full max-w-lg max-h-[92dvh] overflow-y-auto p-5 sm:p-6 space-y-5 shadow-2xl shadow-black/80">
         <div className="flex items-start gap-3">
-          <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/35 flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/25 flex items-center justify-center shrink-0">
             <AlertTriangle className="w-5 h-5 text-amber-400" />
           </div>
           <div>
-            <h2 id="conflict-title" className="text-lg font-semibold text-vault-soft leading-tight">
+            <h2 id="conflict-title" className="text-lg font-semibold tracking-[-0.02em] text-zinc-50 leading-tight">
               {conflict.source === 'cloud'
                 ? 'Cloud Sync Conflict Detected'
                 : 'Multi-Tab Modification Detected'}
             </h2>
-            <p className="text-xs text-vault-muted mt-1 leading-relaxed">
+            <p className="text-xs text-zinc-400 mt-1 leading-relaxed">
               {reasonDetail} Your local data was preserved and nothing was overwritten.
             </p>
           </div>
         </div>
 
-        <div className="bg-vault-bg/85 border border-vault-border rounded-xl p-4 text-xs text-vault-muted space-y-1.5 leading-relaxed">
-          <p className="font-medium text-vault-soft">Recommended recovery steps:</p>
+        <div className="bg-[#07070a] border border-white/[0.08] rounded-[10px] p-4 text-xs text-zinc-400 space-y-1.5 leading-relaxed">
+          <p className="font-medium text-zinc-200">Recommended recovery steps:</p>
           <p>1. Export a local encrypted backup first for safety.</p>
           <p>
-            2. Choose <strong className="text-vault-soft">Load Newer</strong> (saves
+            2. Choose <strong className="text-zinc-200">Load Newer</strong> (saves
             local state as a recovery snapshot) or{' '}
-            <strong className="text-vault-soft">Keep My Local Changes</strong> (saves remote
+            <strong className="text-zinc-200">Keep My Local Changes</strong> (saves remote
             state as a recovery snapshot before superseding it).
           </p>
         </div>
@@ -136,7 +136,7 @@ export default function ConflictModal() {
           <div>
             <label
               htmlFor="conflict-master-pw"
-              className="block text-xs font-medium text-vault-soft mb-1.5"
+              className="block text-xs font-medium text-zinc-200 mb-1.5"
             >
               Master Password for Remote Revision #{conflict.remoteRevision}
             </label>
@@ -146,7 +146,7 @@ export default function ConflictModal() {
               value={masterPw}
               onChange={(e) => setMasterPw(e.target.value)}
               placeholder="Enter master password"
-              className="w-full min-h-[42px] bg-vault-bg border border-vault-border rounded-xl px-4 py-2 text-sm text-vault-soft focus:outline-none focus:border-vault-accent focus:ring-1 focus:ring-vault-accent"
+              className="w-full min-h-[42px] bg-white/[0.035] border border-white/[0.10] rounded-[10px] px-4 py-2 text-sm text-zinc-100 focus:outline-none focus:border-violet-400/80 focus:ring-2 focus:ring-violet-500/20"
             />
           </div>
         )}
@@ -154,7 +154,7 @@ export default function ConflictModal() {
         {error && (
           <div
             role="alert"
-            className="bg-red-950/60 border border-red-700/70 text-red-200 text-xs rounded-xl px-3.5 py-2.5 flex items-start gap-2"
+            className="bg-red-500/10 border border-red-500/25 text-red-200 text-xs rounded-[10px] px-3.5 py-2.5 flex items-start gap-2"
           >
             <ShieldAlert className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
             <span>{error}</span>
@@ -165,9 +165,9 @@ export default function ConflictModal() {
           <button
             type="button"
             onClick={handleDownloadLocalBackup}
-            className="w-full min-h-[42px] flex items-center justify-center gap-2 bg-vault-elevated hover:bg-vault-border text-vault-soft text-sm font-medium py-2.5 px-4 rounded-xl border border-vault-border transition-colors"
+            className="w-full min-h-[42px] flex items-center justify-center gap-2 bg-white/[0.05] hover:bg-white/[0.09] text-zinc-100 text-sm font-medium py-2.5 px-4 rounded-[10px] border border-white/[0.09] transition-colors"
           >
-            <Download className="w-4 h-4 text-vault-accent" />
+            <Download className="w-4 h-4 text-violet-300" />
             1. Export Encrypted Local Backup First
           </button>
 
@@ -176,7 +176,7 @@ export default function ConflictModal() {
               type="button"
               disabled={busy}
               onClick={handleAcceptRemote}
-              className="min-h-[42px] flex items-center justify-center gap-2 bg-vault-accent hover:bg-vault-accent-hover disabled:opacity-50 text-vault-bg text-sm font-semibold py-2.5 px-4 rounded-xl transition-colors"
+              className="min-h-[42px] flex items-center justify-center gap-2 bg-[#f4f2f8] hover:bg-white disabled:opacity-50 text-[#09090b] text-sm font-medium py-2.5 px-4 rounded-[10px] transition-colors"
             >
               <RefreshCw className={`w-4 h-4 ${busy ? 'animate-spin' : ''}`} />
               Load Newer (#{conflict.remoteRevision})
@@ -186,7 +186,7 @@ export default function ConflictModal() {
               type="button"
               disabled={busy}
               onClick={handleKeepLocal}
-              className="min-h-[42px] flex items-center justify-center gap-2 bg-amber-600/20 hover:bg-amber-600/30 border border-amber-500/50 disabled:opacity-50 text-amber-200 text-sm font-medium py-2.5 px-4 rounded-xl transition-colors"
+              className="min-h-[42px] flex items-center justify-center gap-2 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 disabled:opacity-50 text-amber-200 text-sm font-medium py-2.5 px-4 rounded-[10px] transition-colors"
             >
               Keep My Local Changes
             </button>

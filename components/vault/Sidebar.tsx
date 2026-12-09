@@ -1,6 +1,6 @@
 // ============================================================
 // Sidebar — NMark Pass Vault Navigation, Sync Status, Lock
-// Supports fixed desktop rail and slide-over mobile drawer.
+// Obsidian rail & mobile drawer matching AuthShell identity.
 // ============================================================
 
 'use client';
@@ -16,10 +16,6 @@ import {
   Settings,
   Download,
   Lock,
-  Cloud,
-  CloudOff,
-  HardDrive,
-  AlertTriangle,
   RefreshCw,
   LogOut,
   X,
@@ -90,20 +86,20 @@ export default function Sidebar({
     onMobileClose?.();
   };
 
-  const renderSyncBadge = () => {
+  const renderSyncStatus = () => {
     if (syncStatus === 'saving') {
       return (
-        <div className="flex items-center gap-2 text-xs text-vault-accent">
-          <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" />
-          <span className="truncate">Encrypting &amp; saving...</span>
+        <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-violet-300">
+          <RefreshCw className="w-3 h-3 animate-spin shrink-0" />
+          <span className="truncate">Saving...</span>
         </div>
       );
     }
     if (syncStatus === 'conflict') {
       return (
-        <div className="flex items-center gap-2 text-xs text-amber-300">
-          <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-          <span className="truncate font-mono tabular-nums">Sync conflict · rev #{revision}</span>
+        <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-amber-300">
+          <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" aria-hidden="true" />
+          <span className="truncate font-mono tabular-nums">Conflict · #{revision}</span>
         </div>
       );
     }
@@ -112,29 +108,29 @@ export default function Sidebar({
         <button
           type="button"
           onClick={() => void retrySave()}
-          className="w-full flex items-center gap-2 text-xs text-amber-300 hover:text-amber-200 text-left transition-colors"
+          className="mt-1.5 flex items-center gap-1.5 text-[11px] text-amber-300 hover:text-amber-200 text-left transition-colors"
           title="Click to retry sync"
         >
-          <CloudOff className="w-3.5 h-3.5 shrink-0" />
-          <span className="truncate">Unsynced local · Retry</span>
+          <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" aria-hidden="true" />
+          <span className="truncate">Unsynced · Retry</span>
         </button>
       );
     }
     if (syncMode === 'cloud') {
       return (
-        <div className="flex items-center gap-2 text-xs text-emerald-300">
-          <Cloud className="w-3.5 h-3.5 shrink-0" />
+        <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-zinc-400">
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" aria-hidden="true" />
           <span className="truncate">
-            Cloud synced · <span className="font-mono tabular-nums">rev #{revision}</span>
+            Cloud synced · <span className="font-mono tabular-nums text-zinc-500">#{revision}</span>
           </span>
         </div>
       );
     }
     return (
-      <div className="flex items-center gap-2 text-xs text-vault-muted">
-        <HardDrive className="w-3.5 h-3.5 text-vault-accent shrink-0" />
+      <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-zinc-400">
+        <span className="w-1.5 h-1.5 rounded-full bg-violet-400 shrink-0" aria-hidden="true" />
         <span className="truncate">
-          Local vault · <span className="font-mono tabular-nums">rev #{revision}</span>
+          Local vault · <span className="font-mono tabular-nums text-zinc-500">#{revision}</span>
         </span>
       </div>
     );
@@ -142,51 +138,64 @@ export default function Sidebar({
 
   const renderRailContent = (isDrawer: boolean) => (
     <>
-      {/* Brand Header */}
-      <div className="px-4 py-4 border-b border-vault-border flex items-center justify-between gap-2">
-        <div className="flex items-center gap-3 min-w-0">
-          <img
-            src="/vault-icon.webp"
-            alt="NMark Pass Vault"
-            width={36}
-            height={36}
-            draggable={false}
-            className="w-9 h-9 object-contain shrink-0 drop-shadow-[0_6px_14px_rgba(124,58,237,0.25)] select-none"
-          />
-          <div className="min-w-0">
-            <span className="font-semibold text-vault-soft text-sm block leading-tight tracking-tight">
-              NMark Pass Vault
-            </span>
-            <span className="text-[11px] text-vault-muted block truncate mt-0.5">
-              {userEmail ?? 'Zero-Knowledge v2'}
-            </span>
-          </div>
-        </div>
-
-        {isDrawer && onMobileClose && (
+      {/* Top-Left Brand Header */}
+      <div className="px-4 pt-4 pb-3.5 flex items-center justify-between gap-2">
+        <img
+          src="/nmark-logo.png"
+          alt="NMark Designs"
+          width={114}
+          height={34}
+          draggable={false}
+          className="h-8 w-auto object-contain brightness-0 invert opacity-90 select-none"
+        />
+        {isDrawer && onMobileClose ? (
           <button
             type="button"
             onClick={onMobileClose}
             aria-label="Close navigation"
-            className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-xl text-vault-muted hover:text-vault-soft hover:bg-vault-elevated transition-colors shrink-0"
+            className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition-colors shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
+        ) : (
+          <span className="font-mono text-[11px] text-zinc-600">v2</span>
         )}
       </div>
 
-      {/* Sync Status Pill */}
-      <div className="mx-3 mt-3 px-3 py-2 rounded-xl bg-vault-bg/70 border border-vault-border/80">
-        {renderSyncBadge()}
+      {/* Vault Identity Row with Larger Vault Icon */}
+      <div className="px-4 py-3.5 border-y border-white/[0.07] flex items-center gap-3.5">
+        <div className="relative inline-flex items-center justify-center shrink-0">
+          <div
+            aria-hidden="true"
+            className="absolute w-14 h-14 rounded-full bg-[#7c3aed]/20 blur-xl pointer-events-none"
+          />
+          <img
+            src="/vault-icon.webp"
+            alt="NMark Pass Vault"
+            width={48}
+            height={48}
+            draggable={false}
+            className="relative w-12 h-12 object-contain drop-shadow-[0_8px_18px_rgba(124,58,237,0.34)] select-none"
+          />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold text-zinc-100 tracking-[-0.015em] leading-tight">
+            Pass Vault
+          </p>
+          <p className="text-[11px] text-zinc-500 truncate mt-0.5">
+            {userEmail ?? 'Zero-Knowledge v2'}
+          </p>
+          {renderSyncStatus()}
+        </div>
       </div>
 
       {/* Navigation */}
       <nav className="flex-1 px-3 py-4 space-y-5 overflow-y-auto" aria-label="Vault navigation">
         <div>
-          <p className="px-2.5 pb-1.5 text-[11px] font-medium text-vault-muted/80">
+          <p className="px-2.5 pb-1.5 text-[11px] font-medium text-zinc-500">
             Vault
           </p>
-          <div className="space-y-1">
+          <div className="space-y-0.5">
             {NAV_ITEMS.map((item) => {
               const count = getCounts(item.id);
               const active = activeView === item.id;
@@ -195,22 +204,20 @@ export default function Sidebar({
                   key={item.id}
                   type="button"
                   onClick={() => selectView(item.id)}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors text-left border ${
+                  className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-colors text-left ${
                     active
-                      ? 'bg-vault-accent/15 text-vault-soft border-vault-accent/30 font-semibold'
-                      : 'border-transparent text-vault-muted hover:bg-vault-elevated/80 hover:text-vault-soft font-medium'
+                      ? 'bg-white/[0.08] text-zinc-50 font-medium'
+                      : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100'
                   }`}
                 >
-                  <span className={active ? 'text-vault-accent' : 'text-vault-muted'}>
+                  <span className={active ? 'text-violet-400' : 'text-zinc-500'}>
                     {item.icon}
                   </span>
                   <span className="flex-1 truncate">{item.label}</span>
                   {count !== null && count > 0 && (
                     <span
-                      className={`text-xs px-2 py-0.5 rounded-full font-mono tabular-nums ${
-                        active
-                          ? 'bg-vault-accent/20 text-vault-soft'
-                          : 'bg-vault-elevated text-vault-muted'
+                      className={`font-mono text-xs tabular-nums ${
+                        active ? 'text-zinc-300' : 'text-zinc-500'
                       }`}
                     >
                       {count}
@@ -223,19 +230,19 @@ export default function Sidebar({
         </div>
 
         <div>
-          <p className="px-2.5 pb-1.5 text-[11px] font-medium text-vault-muted/80">
+          <p className="px-2.5 pb-1.5 text-[11px] font-medium text-zinc-500">
             Workspace
           </p>
           <button
             type="button"
             onClick={() => selectView('settings')}
-            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors text-left border ${
+            className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-colors text-left ${
               activeView === 'settings'
-                ? 'bg-vault-accent/15 text-vault-soft border-vault-accent/30 font-semibold'
-                : 'border-transparent text-vault-muted hover:bg-vault-elevated/80 hover:text-vault-soft font-medium'
+                ? 'bg-white/[0.08] text-zinc-50 font-medium'
+                : 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100'
             }`}
           >
-            <span className={activeView === 'settings' ? 'text-vault-accent' : 'text-vault-muted'}>
+            <span className={activeView === 'settings' ? 'text-violet-400' : 'text-zinc-500'}>
               <Settings className="w-4 h-4" />
             </span>
             <span className="truncate">Security &amp; Settings</span>
@@ -244,13 +251,13 @@ export default function Sidebar({
       </nav>
 
       {/* Bottom Actions */}
-      <div className="px-3 py-3 border-t border-vault-border space-y-1 bg-vault-surface">
+      <div className="px-3 py-3 border-t border-white/[0.07] space-y-0.5 bg-[#07070a]">
         <button
           type="button"
           onClick={handleExport}
-          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-vault-muted hover:bg-vault-elevated hover:text-vault-soft transition-colors text-left"
+          className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-100 transition-colors text-left"
         >
-          <Download className="w-4 h-4 text-vault-accent shrink-0" />
+          <Download className="w-4 h-4 text-zinc-400 shrink-0" />
           <span className="truncate">Export Encrypted Backup</span>
         </button>
         <button
@@ -259,7 +266,7 @@ export default function Sidebar({
             onMobileClose?.();
             lock();
           }}
-          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-red-300 hover:bg-red-950/50 hover:text-red-200 transition-colors text-left"
+          className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-red-300/90 hover:bg-red-500/10 hover:text-red-200 transition-colors text-left"
         >
           <Lock className="w-4 h-4 shrink-0" />
           <span className="truncate">Lock Vault</span>
@@ -271,7 +278,7 @@ export default function Sidebar({
               onMobileClose?.();
               onSignOut();
             }}
-            className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium text-vault-muted hover:bg-vault-elevated hover:text-vault-soft transition-colors text-left"
+            className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs text-zinc-500 hover:bg-white/[0.04] hover:text-zinc-200 transition-colors text-left"
           >
             <LogOut className="w-3.5 h-3.5 shrink-0" />
             <span className="truncate">Sign Out Session</span>
@@ -284,7 +291,7 @@ export default function Sidebar({
   return (
     <>
       {/* Desktop Rail */}
-      <aside className="hidden lg:flex w-64 bg-vault-surface border-r border-vault-border flex-col shrink-0">
+      <aside className="hidden lg:flex w-64 bg-[#07070a] border-r border-white/[0.07] flex-col shrink-0">
         {renderRailContent(false)}
       </aside>
 
@@ -297,10 +304,10 @@ export default function Sidebar({
           aria-label="Vault navigation"
         >
           <div
-            className="fixed inset-0 bg-black/70 backdrop-blur-sm"
+            className="fixed inset-0 bg-black/75 backdrop-blur-sm"
             onClick={onMobileClose}
           />
-          <aside className="relative z-10 w-72 max-w-[85vw] bg-vault-surface border-r border-vault-border flex flex-col shadow-2xl shadow-black/70">
+          <aside className="relative z-10 w-72 max-w-[85vw] bg-[#07070a] border-r border-white/[0.08] flex flex-col shadow-2xl shadow-black/80">
             {renderRailContent(true)}
           </aside>
         </div>

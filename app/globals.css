@@ -4,12 +4,12 @@
 
 :root {
   color-scheme: dark;
-  --vault-bg: #0b0912;
-  --vault-surface: #13101e;
-  --vault-elevated: #1c172b;
-  --vault-border: #2c2542;
+  --vault-bg: #09090c;
+  --vault-surface: #0f0f14;
+  --vault-elevated: #17171f;
+  --vault-border: #23232e;
   --vault-accent: #a78bfa;
-  --vault-soft: #f5f3ff;
+  --vault-soft: #f4f4f6;
 }
 
 * {
@@ -29,14 +29,14 @@ body {
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #0b0912;
+  background: #09090c;
 }
 ::-webkit-scrollbar-thumb {
-  background: #2c2542;
+  background: #23232e;
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #433864;
+  background: #38384a;
 }
 
 /* Accessible focus ring using NMark accent violet */

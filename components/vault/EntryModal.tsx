@@ -57,6 +57,9 @@ const EMPTY_ITEM: Omit<VaultItem, 'id' | 'createdAt' | 'updatedAt'> = {
   tags: [],
 };
 
+const INPUT_CLASS =
+  'w-full min-h-[42px] bg-white/[0.035] border border-white/[0.10] hover:border-white/[0.18] rounded-[10px] px-3.5 py-2 text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-violet-400/80 focus:bg-white/[0.05] focus:ring-2 focus:ring-violet-500/20 text-sm transition-colors';
+
 export default function EntryModal({ item, onSave, onDelete, onClose }: Props) {
   const isEdit = item !== null;
   const [form, setForm] = useState<Omit<VaultItem, 'id' | 'createdAt' | 'updatedAt'>>(
@@ -153,7 +156,7 @@ export default function EntryModal({ item, onSave, onDelete, onClose }: Props) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-sm"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -161,14 +164,14 @@ export default function EntryModal({ item, onSave, onDelete, onClose }: Props) {
       aria-modal="true"
       aria-labelledby="entry-modal-title"
     >
-      <div className="bg-vault-surface border border-vault-border rounded-t-2xl sm:rounded-2xl w-full max-w-lg max-h-[92dvh] flex flex-col shadow-2xl shadow-black/70 overflow-hidden">
+      <div className="bg-[#0d0d12] border border-white/[0.08] rounded-t-2xl sm:rounded-2xl w-full max-w-lg max-h-[92dvh] flex flex-col shadow-2xl shadow-black/80 overflow-hidden">
         {/* Sticky Header */}
-        <div className="shrink-0 flex items-center justify-between gap-3 px-5 sm:px-6 py-4 border-b border-vault-border bg-vault-surface">
+        <div className="shrink-0 flex items-center justify-between gap-3 px-5 sm:px-6 py-4 border-b border-white/[0.07] bg-[#0d0d12]">
           <div className="min-w-0">
-            <h2 id="entry-modal-title" className="text-lg font-semibold text-vault-soft leading-tight">
+            <h2 id="entry-modal-title" className="text-lg font-semibold tracking-[-0.02em] text-zinc-50 leading-tight">
               {isEdit ? 'Edit Credential' : 'New Credential'}
             </h2>
-            <p className="text-xs text-vault-muted mt-0.5 truncate">
+            <p className="text-xs text-zinc-400 mt-0.5 truncate">
               {isEdit
                 ? 'Changes are encrypted locally with AES-256-GCM before saving'
                 : 'Stored encrypted in your private zero-knowledge vault'}
@@ -177,7 +180,7 @@ export default function EntryModal({ item, onSave, onDelete, onClose }: Props) {
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center text-vault-muted hover:text-vault-soft hover:bg-vault-elevated rounded-xl transition-colors shrink-0"
+            className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] rounded-lg transition-colors shrink-0"
             aria-label="Close"
           >
             <X className="w-5 h-5" />
@@ -193,7 +196,7 @@ export default function EntryModal({ item, onSave, onDelete, onClose }: Props) {
               <div>
                 <label
                   htmlFor="entry-title"
-                  className="block text-sm font-medium text-vault-soft/90 mb-1.5"
+                  className="block text-[13px] font-medium text-zinc-300 mb-1.5"
                 >
                   Service Name <span className="text-red-400">*</span>
                 </label>
@@ -202,7 +205,7 @@ export default function EntryModal({ item, onSave, onDelete, onClose }: Props) {
                   type="text"
                   value={form.title}
                   onChange={(e) => set('title', e.target.value)}
-                  className="w-full min-h-[42px] bg-vault-bg border border-vault-border rounded-xl px-4 py-2 text-vault-soft placeholder-vault-muted/50 focus:outline-none focus:border-vault-accent focus:ring-1 focus:ring-vault-accent text-sm transition-colors"
+                  className={INPUT_CLASS}
                   placeholder="e.g. Cloudflare — Client Acme"
                   required
                   autoFocus
@@ -211,7 +214,7 @@ export default function EntryModal({ item, onSave, onDelete, onClose }: Props) {
 
               {/* Category */}
               <div>
-                <label className="block text-sm font-medium text-vault-soft/90 mb-1.5">
+                <label className="block text-[13px] font-medium text-zinc-300 mb-1.5">
                   Category
                 </label>
                 <div className="grid grid-cols-3 gap-2">
@@ -222,13 +225,13 @@ export default function EntryModal({ item, onSave, onDelete, onClose }: Props) {
                         key={cat}
                         type="button"
                         onClick={() => set('category', cat)}
-                        className={`min-h-[40px] px-3 py-2 rounded-xl text-xs sm:text-sm font-medium transition-colors border inline-flex items-center justify-center gap-1.5 ${
+                        className={`min-h-[40px] px-3 py-2 rounded-[10px] text-xs sm:text-sm font-medium transition-colors border inline-flex items-center justify-center gap-1.5 ${
                           selected
-                            ? 'bg-vault-accent/15 border-vault-accent text-vault-soft font-semibold'
-                            : 'bg-vault-bg border-vault-border text-vault-muted hover:text-vault-soft hover:border-vault-accent/40'
+                            ? 'bg-white/[0.09] border-white/[0.18] text-zinc-50 font-semibold'
+                            : 'bg-white/[0.025] border-white/[0.08] text-zinc-400 hover:text-zinc-100 hover:border-white/[0.15]'
                         }`}
                       >
-                        <span className={selected ? 'text-vault-accent' : 'text-vault-muted'}>
+                        <span className={selected ? 'text-violet-400' : 'text-zinc-500'}>
                           {CATEGORY_ICONS[cat]}
                         </span>
                         {CATEGORY_LABELS[cat]}
@@ -242,7 +245,7 @@ export default function EntryModal({ item, onSave, onDelete, onClose }: Props) {
               <div>
                 <label
                   htmlFor="entry-username"
-                  className="block text-sm font-medium text-vault-soft/90 mb-1.5"
+                  className="block text-[13px] font-medium text-zinc-300 mb-1.5"
                 >
                   Username / Email
                 </label>
@@ -252,7 +255,7 @@ export default function EntryModal({ item, onSave, onDelete, onClose }: Props) {
                     type="text"
                     value={form.username}
                     onChange={(e) => set('username', e.target.value)}
-                    className="flex-1 min-w-0 min-h-[42px] bg-vault-bg border border-vault-border rounded-xl px-4 py-2 text-vault-soft placeholder-vault-muted/50 focus:outline-none focus:border-vault-accent focus:ring-1 focus:ring-vault-accent text-sm transition-colors"
+                    className={`flex-1 min-w-0 ${INPUT_CLASS}`}
                     placeholder="user@example.com"
                     autoComplete="off"
                   />
@@ -262,10 +265,10 @@ export default function EntryModal({ item, onSave, onDelete, onClose }: Props) {
                       onClick={() =>
                         copyToClipboard(form.username, 'modal-user', { autoClear: false })
                       }
-                      className={`min-h-[42px] min-w-[42px] inline-flex items-center justify-center rounded-xl border transition-colors shrink-0 ${
+                      className={`min-h-[42px] min-w-[42px] inline-flex items-center justify-center rounded-[10px] border transition-colors shrink-0 ${
                         copiedId === 'modal-user'
-                          ? 'bg-emerald-950/50 border-emerald-600/70 text-emerald-300'
-                          : 'bg-vault-bg border-vault-border text-vault-muted hover:text-vault-soft'
+                          ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
+                          : 'bg-white/[0.035] border-white/[0.10] text-zinc-400 hover:text-zinc-100'
                       }`}
                       title="Copy username"
                       aria-label="Copy username"
@@ -285,14 +288,14 @@ export default function EntryModal({ item, onSave, onDelete, onClose }: Props) {
                 <div className="flex items-center justify-between mb-1.5">
                   <label
                     htmlFor="entry-password"
-                    className="block text-sm font-medium text-vault-soft/90"
+                    className="block text-[13px] font-medium text-zinc-300"
                   >
                     Password
                   </label>
                   <button
                     type="button"
                     onClick={() => setShowGenerator((v) => !v)}
-                    className="inline-flex items-center gap-1.5 text-xs font-medium text-vault-accent hover:text-vault-accent-hover transition-colors"
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-violet-300 hover:text-violet-200 transition-colors"
                   >
                     <RefreshCw className="w-3.5 h-3.5" />
                     {showGenerator ? 'Hide Generator' : 'Generate'}
@@ -305,14 +308,14 @@ export default function EntryModal({ item, onSave, onDelete, onClose }: Props) {
                       type={showPw ? 'text' : 'password'}
                       value={form.password}
                       onChange={(e) => set('password', e.target.value)}
-                      className="w-full min-h-[42px] bg-vault-bg border border-vault-border rounded-xl px-4 py-2 pr-11 text-vault-soft placeholder-vault-muted/50 focus:outline-none focus:border-vault-accent focus:ring-1 focus:ring-vault-accent text-sm font-mono transition-colors"
+                      className={`${INPUT_CLASS} pr-11 font-mono`}
                       placeholder="Password"
                       autoComplete="new-password"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPw((v) => !v)}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-vault-muted hover:text-vault-soft transition-colors"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 transition-colors"
                       aria-label={showPw ? 'Hide password' : 'Show password'}
                     >
                       {showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -321,10 +324,10 @@ export default function EntryModal({ item, onSave, onDelete, onClose }: Props) {
                   <button
                     type="button"
                     onClick={() => form.password && copyToClipboard(form.password, 'modal-pw')}
-                    className={`min-h-[42px] min-w-[42px] inline-flex items-center justify-center rounded-xl border transition-colors shrink-0 ${
+                    className={`min-h-[42px] min-w-[42px] inline-flex items-center justify-center rounded-[10px] border transition-colors shrink-0 ${
                       copiedId === 'modal-pw'
-                        ? 'bg-emerald-950/50 border-emerald-600/70 text-emerald-300'
-                        : 'bg-vault-bg border-vault-border text-vault-muted hover:text-vault-soft'
+                        ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
+                        : 'bg-white/[0.035] border-white/[0.10] text-zinc-400 hover:text-zinc-100'
                     }`}
                     title={copiedId === 'modal-pw' ? `Clears in ${secondsLeft}s` : 'Copy password'}
                     aria-label="Copy password"
@@ -349,7 +352,7 @@ export default function EntryModal({ item, onSave, onDelete, onClose }: Props) {
               </div>
             </div>
 
-            <div className="border-t border-vault-border/70" />
+            <div className="border-t border-white/[0.07]" />
 
             {/* Group 2: Details & Reference */}
             <div className="space-y-4">
@@ -357,7 +360,7 @@ export default function EntryModal({ item, onSave, onDelete, onClose }: Props) {
               <div>
                 <label
                   htmlFor="entry-url"
-                  className="block text-sm font-medium text-vault-soft/90 mb-1.5"
+                  className="block text-[13px] font-medium text-zinc-300 mb-1.5"
                 >
                   Login URL
                 </label>
@@ -367,7 +370,7 @@ export default function EntryModal({ item, onSave, onDelete, onClose }: Props) {
                     type="url"
                     value={form.url}
                     onChange={(e) => set('url', e.target.value)}
-                    className="flex-1 min-w-0 min-h-[42px] bg-vault-bg border border-vault-border rounded-xl px-4 py-2 text-vault-soft placeholder-vault-muted/50 focus:outline-none focus:border-vault-accent focus:ring-1 focus:ring-vault-accent text-sm transition-colors"
+                    className={`flex-1 min-w-0 ${INPUT_CLASS}`}
                     placeholder="https://dash.cloudflare.com"
                     autoComplete="off"
                   />
@@ -376,7 +379,7 @@ export default function EntryModal({ item, onSave, onDelete, onClose }: Props) {
                       href={safeHref}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="min-h-[42px] min-w-[42px] rounded-xl bg-vault-bg border border-vault-border text-vault-accent hover:bg-vault-elevated transition-colors inline-flex items-center justify-center shrink-0"
+                      className="min-h-[42px] min-w-[42px] rounded-[10px] bg-white/[0.035] border border-white/[0.10] text-violet-300 hover:bg-white/[0.08] transition-colors inline-flex items-center justify-center shrink-0"
                       title="Open login URL in new tab"
                       aria-label="Open login URL in new tab"
                     >
@@ -390,7 +393,7 @@ export default function EntryModal({ item, onSave, onDelete, onClose }: Props) {
               <div>
                 <label
                   htmlFor="entry-tags"
-                  className="block text-sm font-medium text-vault-soft/90 mb-1.5"
+                  className="block text-[13px] font-medium text-zinc-300 mb-1.5"
                 >
                   Tags
                 </label>
@@ -406,13 +409,13 @@ export default function EntryModal({ item, onSave, onDelete, onClose }: Props) {
                         addTag();
                       }
                     }}
-                    className="flex-1 min-w-0 min-h-[40px] bg-vault-bg border border-vault-border rounded-xl px-4 py-2 text-vault-soft placeholder-vault-muted/50 focus:outline-none focus:border-vault-accent focus:ring-1 focus:ring-vault-accent text-sm transition-colors"
+                    className="flex-1 min-w-0 min-h-[40px] bg-white/[0.035] border border-white/[0.10] hover:border-white/[0.18] rounded-[10px] px-3.5 py-2 text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-violet-400/80 focus:bg-white/[0.05] focus:ring-2 focus:ring-violet-500/20 text-sm transition-colors"
                     placeholder="hosting, dns, client-acme (Enter to add)"
                   />
                   <button
                     type="button"
                     onClick={addTag}
-                    className="min-h-[40px] px-3.5 text-xs font-medium bg-vault-elevated hover:bg-vault-border text-vault-soft rounded-xl border border-vault-border transition-colors shrink-0"
+                    className="min-h-[40px] px-3.5 text-xs font-medium bg-white/[0.06] hover:bg-white/[0.10] text-zinc-100 rounded-[10px] border border-white/[0.10] transition-colors shrink-0"
                   >
                     Add
                   </button>
@@ -422,14 +425,14 @@ export default function EntryModal({ item, onSave, onDelete, onClose }: Props) {
                     {form.tags.map((tag) => (
                       <span
                         key={tag}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs bg-vault-elevated border border-vault-accent/30 text-vault-soft"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-mono bg-white/[0.05] border border-white/[0.10] text-zinc-200"
                       >
-                        <Tag className="w-3 h-3 text-vault-accent" />
+                        <Tag className="w-3 h-3 text-violet-400" />
                         {tag}
                         <button
                           type="button"
                           onClick={() => removeTag(tag)}
-                          className="text-vault-muted hover:text-red-300 ml-0.5"
+                          className="text-zinc-400 hover:text-red-300 ml-0.5"
                           aria-label={`Remove tag ${tag}`}
                         >
                           <X className="w-3 h-3" />
@@ -444,7 +447,7 @@ export default function EntryModal({ item, onSave, onDelete, onClose }: Props) {
               <div>
                 <label
                   htmlFor="entry-notes"
-                  className="block text-sm font-medium text-vault-soft/90 mb-1.5"
+                  className="block text-[13px] font-medium text-zinc-300 mb-1.5"
                 >
                   Notes
                 </label>
@@ -453,16 +456,16 @@ export default function EntryModal({ item, onSave, onDelete, onClose }: Props) {
                   value={form.notes}
                   onChange={(e) => set('notes', e.target.value)}
                   rows={3}
-                  className="w-full bg-vault-bg border border-vault-border rounded-xl px-4 py-2.5 text-vault-soft placeholder-vault-muted/50 focus:outline-none focus:border-vault-accent focus:ring-1 focus:ring-vault-accent text-sm resize-y transition-colors"
+                  className="w-full bg-white/[0.035] border border-white/[0.10] hover:border-white/[0.18] rounded-[10px] px-3.5 py-2.5 text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-violet-400/80 focus:bg-white/[0.05] focus:ring-2 focus:ring-violet-500/20 text-sm resize-y transition-colors"
                   placeholder="Recovery hints, account notes..."
                 />
               </div>
 
               {/* Stable Entry ID & Client Hub Deep Link */}
               {isEdit && deepLinkUrl && (
-                <div className="bg-vault-bg/75 border border-vault-border rounded-xl p-3.5 space-y-2">
+                <div className="bg-[#07070a] border border-white/[0.08] rounded-[10px] p-3.5 space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-medium text-vault-muted">
+                    <span className="text-xs font-medium text-zinc-400">
                       Stable Vault Item ID (Client Hub Reference)
                     </span>
                     <button
@@ -470,7 +473,7 @@ export default function EntryModal({ item, onSave, onDelete, onClose }: Props) {
                       onClick={() =>
                         copyToClipboard(deepLinkUrl, 'modal-deeplink', { autoClear: false })
                       }
-                      className="inline-flex items-center gap-1.5 text-xs font-medium text-vault-accent hover:text-vault-accent-hover transition-colors shrink-0"
+                      className="inline-flex items-center gap-1.5 text-xs font-medium text-violet-300 hover:text-violet-200 transition-colors shrink-0"
                     >
                       {copiedId === 'modal-deeplink' ? (
                         <>
@@ -485,10 +488,10 @@ export default function EntryModal({ item, onSave, onDelete, onClose }: Props) {
                       )}
                     </button>
                   </div>
-                  <code className="block font-mono text-[11px] text-vault-soft/85 break-all">
+                  <code className="block font-mono text-[11px] text-zinc-300 break-all">
                     {item.id}
                   </code>
-                  <div className="text-[11px] text-vault-muted/80 flex flex-wrap gap-x-4 gap-y-0.5 pt-1 border-t border-vault-border/60">
+                  <div className="text-[11px] text-zinc-500 flex flex-wrap gap-x-4 gap-y-0.5 pt-1.5 border-t border-white/[0.07]">
                     <span>Created: {new Date(item.createdAt).toLocaleString()}</span>
                     <span>Updated: {new Date(item.updatedAt).toLocaleString()}</span>
                   </div>
@@ -498,7 +501,7 @@ export default function EntryModal({ item, onSave, onDelete, onClose }: Props) {
 
             {/* Confirm delete dialog */}
             {confirmDelete && (
-              <div className="bg-red-950/50 border border-red-700/70 rounded-xl p-4 space-y-3">
+              <div className="bg-red-500/10 border border-red-500/25 rounded-[10px] p-4 space-y-3">
                 <p className="text-sm text-red-200 font-medium">
                   Delete &quot;{item?.title}&quot;? This cannot be undone.
                 </p>
@@ -507,14 +510,14 @@ export default function EntryModal({ item, onSave, onDelete, onClose }: Props) {
                     type="button"
                     onClick={handleDelete}
                     disabled={saving}
-                    className="flex-1 bg-red-600 hover:bg-red-500 text-white text-sm font-medium py-2 rounded-xl transition-colors"
+                    className="flex-1 bg-red-600 hover:bg-red-500 text-white text-sm font-medium py-2 rounded-[10px] transition-colors"
                   >
                     Delete
                   </button>
                   <button
                     type="button"
                     onClick={() => setConfirmDelete(false)}
-                    className="flex-1 bg-vault-elevated hover:bg-vault-border text-vault-soft text-sm font-medium py-2 rounded-xl transition-colors"
+                    className="flex-1 bg-white/[0.06] hover:bg-white/[0.10] text-zinc-200 text-sm font-medium py-2 rounded-[10px] transition-colors"
                   >
                     Cancel
                   </button>
@@ -525,7 +528,7 @@ export default function EntryModal({ item, onSave, onDelete, onClose }: Props) {
             {error && (
               <div
                 role="alert"
-                className="bg-red-950/60 border border-red-700/70 text-red-200 text-sm rounded-xl px-4 py-2.5"
+                className="bg-red-500/10 border border-red-500/25 text-red-200 text-sm rounded-[10px] px-4 py-2.5"
               >
                 {error}
               </div>
@@ -533,12 +536,12 @@ export default function EntryModal({ item, onSave, onDelete, onClose }: Props) {
           </div>
 
           {/* Sticky Footer Actions */}
-          <div className="shrink-0 px-5 sm:px-6 py-3.5 border-t border-vault-border bg-vault-surface/95 flex items-center gap-2">
+          <div className="shrink-0 px-5 sm:px-6 py-3.5 border-t border-white/[0.07] bg-[#0d0d12] flex items-center gap-2">
             {isEdit && !confirmDelete && (
               <button
                 type="button"
                 onClick={() => setConfirmDelete(true)}
-                className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center text-red-400 hover:text-red-300 hover:bg-red-950/40 rounded-xl transition-colors"
+                className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded-[10px] transition-colors"
                 title="Delete entry"
                 aria-label="Delete entry"
               >
@@ -549,17 +552,17 @@ export default function EntryModal({ item, onSave, onDelete, onClose }: Props) {
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[40px] px-4 py-2 text-sm font-medium text-vault-muted hover:text-vault-soft bg-vault-elevated hover:bg-vault-border rounded-xl transition-colors"
+              className="min-h-[40px] px-4 py-2 text-sm font-medium text-zinc-400 hover:text-zinc-100 bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] rounded-[10px] transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving || !form.title.trim()}
-              className="min-h-[40px] px-5 py-2 text-sm font-semibold text-vault-bg bg-vault-accent hover:bg-vault-accent-hover disabled:opacity-50 rounded-xl transition-colors inline-flex items-center gap-2"
+              className="min-h-[40px] px-5 py-2 text-sm font-medium text-[#09090b] bg-[#f4f2f8] hover:bg-white active:scale-[0.99] disabled:bg-white/[0.08] disabled:text-zinc-500 rounded-[10px] transition-all inline-flex items-center gap-2"
             >
               {saving && (
-                <div className="w-4 h-4 border-2 border-vault-bg border-t-transparent rounded-full animate-spin" />
+                <div className="w-4 h-4 border-2 border-[#09090b] border-t-transparent rounded-full animate-spin" />
               )}
               {isEdit ? 'Save Changes' : 'Add Entry'}
             </button>
