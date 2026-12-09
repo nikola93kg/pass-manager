@@ -53,16 +53,22 @@ export default function PasswordGenerator({ onUse }: Props) {
   };
 
   return (
-    <div className="bg-vault-bg/80 border border-vault-border rounded-xl p-4 space-y-3">
-      <p className="text-xs font-semibold text-vault-accent uppercase tracking-wider">
-        CSPRNG Password Generator
-      </p>
+    <div className="bg-vault-bg/85 border border-vault-border rounded-xl p-4 space-y-3.5">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs font-semibold text-vault-soft">
+          Password Generator
+        </p>
+        <span className="text-[11px] font-mono tabular-nums text-vault-muted">
+          {options.length} chars
+        </span>
+      </div>
 
       <div className="flex items-center gap-3">
-        <label className="text-xs text-vault-muted w-20 shrink-0">
-          Length: <span className="text-vault-soft font-mono">{options.length}</span>
+        <label htmlFor="pw-gen-length" className="text-xs text-vault-muted shrink-0">
+          Length
         </label>
         <input
+          id="pw-gen-length"
           type="range"
           min={8}
           max={128}
@@ -72,7 +78,7 @@ export default function PasswordGenerator({ onUse }: Props) {
         />
       </div>
 
-      <div className="flex flex-wrap gap-2">
+      <div className="grid grid-cols-4 gap-2">
         {(
           [
             { key: 'uppercase', label: 'A–Z' },
@@ -85,9 +91,9 @@ export default function PasswordGenerator({ onUse }: Props) {
             key={key}
             type="button"
             onClick={() => toggle(key)}
-            className={`px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors ${
+            className={`min-h-[36px] px-2.5 py-1.5 text-xs font-medium rounded-xl border transition-colors ${
               options[key]
-                ? 'bg-vault-accent border-vault-accent text-vault-bg font-semibold'
+                ? 'bg-vault-accent/15 border-vault-accent text-vault-soft font-semibold'
                 : 'bg-vault-surface border-vault-border text-vault-muted hover:text-vault-soft'
             }`}
           >
@@ -98,18 +104,19 @@ export default function PasswordGenerator({ onUse }: Props) {
 
       {generated && (
         <div className="flex items-center gap-2">
-          <code className="flex-1 bg-vault-surface border border-vault-border rounded-lg px-3 py-2 text-xs font-mono text-emerald-300 break-all">
+          <code className="flex-1 min-w-0 bg-vault-surface border border-vault-border rounded-xl px-3 py-2 text-xs font-mono text-emerald-300 break-all select-all">
             {generated}
           </code>
           <button
             type="button"
             onClick={() => copyToClipboard(generated, 'gen')}
-            className={`p-2 rounded-lg border transition-colors shrink-0 ${
+            className={`min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-xl border transition-colors shrink-0 ${
               copiedId === 'gen'
-                ? 'bg-emerald-950/50 border-emerald-600 text-emerald-300'
+                ? 'bg-emerald-950/50 border-emerald-600/70 text-emerald-300'
                 : 'bg-vault-surface border-vault-border text-vault-muted hover:text-vault-soft'
             }`}
             title={copiedId === 'gen' ? `Clears in ${secondsLeft}s` : 'Copy'}
+            aria-label="Copy generated password"
           >
             {copiedId === 'gen' ? (
               <Check className="w-3.5 h-3.5" />
@@ -122,11 +129,11 @@ export default function PasswordGenerator({ onUse }: Props) {
 
       {error && <p className="text-xs text-red-400">{error}</p>}
 
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <button
           type="button"
           onClick={generate}
-          className="flex items-center gap-1.5 bg-vault-elevated hover:bg-vault-border text-vault-soft text-xs font-medium px-3 py-2 rounded-lg border border-vault-border transition-colors"
+          className="min-h-[36px] inline-flex items-center gap-1.5 bg-vault-elevated hover:bg-vault-border text-vault-soft text-xs font-medium px-3.5 py-2 rounded-xl border border-vault-border transition-colors"
         >
           <RefreshCw className="w-3.5 h-3.5 text-vault-accent" />
           Generate
@@ -135,7 +142,7 @@ export default function PasswordGenerator({ onUse }: Props) {
           <button
             type="button"
             onClick={() => onUse(generated)}
-            className="flex items-center gap-1.5 bg-vault-accent hover:bg-vault-accent-hover text-vault-bg text-xs font-semibold px-3 py-2 rounded-lg transition-colors"
+            className="min-h-[36px] inline-flex items-center gap-1.5 bg-vault-accent hover:bg-vault-accent-hover text-vault-bg text-xs font-semibold px-3.5 py-2 rounded-xl transition-colors"
           >
             Use This
             <ArrowRight className="w-3.5 h-3.5" />

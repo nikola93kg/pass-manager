@@ -308,13 +308,15 @@ export default function VaultApp({ initialItemId = null }: Props) {
   // Gate 0: Fail-closed authentication error screen (NEVER falls open to local mode)
   if (sessionError) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-vault-bg p-4">
+      <div className="vault-backdrop flex items-center justify-center min-h-[100dvh] p-4 sm:p-6">
         <div
           role="alert"
-          className="max-w-sm w-full bg-vault-surface border border-red-700/60 rounded-2xl p-6 text-center space-y-4 shadow-2xl"
+          className="max-w-sm w-full bg-vault-surface/95 border border-red-700/60 rounded-2xl p-6 text-center space-y-4 shadow-2xl shadow-black/50"
         >
-          <ShieldAlert className="w-10 h-10 text-red-400 mx-auto" />
-          <h1 className="text-lg font-bold text-vault-soft">
+          <div className="w-12 h-12 rounded-2xl bg-red-950/60 border border-red-700/50 flex items-center justify-center mx-auto">
+            <ShieldAlert className="w-6 h-6 text-red-400" />
+          </div>
+          <h1 className="text-lg font-semibold text-vault-soft">
             Authentication Check Failed
           </h1>
           <p className="text-xs text-vault-muted leading-relaxed">{sessionError}</p>
@@ -325,7 +327,7 @@ export default function VaultApp({ initialItemId = null }: Props) {
           <button
             type="button"
             onClick={() => void refreshSession()}
-            className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl bg-vault-accent hover:bg-vault-accent-hover text-vault-bg text-sm font-semibold transition-colors"
+            className="w-full min-h-[42px] inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-vault-accent hover:bg-vault-accent-hover text-vault-bg text-sm font-semibold transition-colors"
           >
             <RefreshCw className="w-4 h-4" />
             Retry Authentication Check
@@ -342,10 +344,12 @@ export default function VaultApp({ initialItemId = null }: Props) {
   // Gate 1: Non-allowlisted user rejected server-side
   if (session.step === 'forbidden') {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-vault-bg p-4">
-        <div className="max-w-sm w-full bg-vault-surface border border-red-700/60 rounded-2xl p-6 text-center space-y-4">
-          <ShieldAlert className="w-10 h-10 text-red-400 mx-auto" />
-          <h1 className="text-lg font-bold text-vault-soft">Access Restricted</h1>
+      <div className="vault-backdrop flex items-center justify-center min-h-[100dvh] p-4 sm:p-6">
+        <div className="max-w-sm w-full bg-vault-surface/95 border border-red-700/60 rounded-2xl p-6 text-center space-y-4 shadow-2xl shadow-black/50">
+          <div className="w-12 h-12 rounded-2xl bg-red-950/60 border border-red-700/50 flex items-center justify-center mx-auto">
+            <ShieldAlert className="w-6 h-6 text-red-400" />
+          </div>
+          <h1 className="text-lg font-semibold text-vault-soft">Access Restricted</h1>
           <p className="text-xs text-vault-muted leading-relaxed">
             This NMark Pass Vault instance is restricted to a single authorized
             administrator.
@@ -353,7 +357,7 @@ export default function VaultApp({ initialItemId = null }: Props) {
           <button
             type="button"
             onClick={handleSignOut}
-            className="w-full py-2.5 rounded-xl bg-vault-elevated hover:bg-vault-border text-vault-soft text-sm font-medium"
+            className="w-full min-h-[42px] py-2.5 px-4 rounded-xl bg-vault-elevated hover:bg-vault-border text-vault-soft text-sm font-medium transition-colors"
           >
             Return to Sign In
           </button>
@@ -388,14 +392,14 @@ export default function VaultApp({ initialItemId = null }: Props) {
   // Gate 4: Safe First-Time Migration from localStorage -> Cloud
   if (session.mode === 'cloud' && needsCloudMigration && !isUnlocked) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-vault-bg p-4">
-        <div className="max-w-md w-full bg-vault-surface border border-vault-border rounded-2xl p-6 space-y-5 shadow-2xl">
+      <div className="vault-backdrop flex items-center justify-center min-h-[100dvh] p-4 sm:p-6">
+        <div className="max-w-md w-full bg-vault-surface/95 border border-vault-border rounded-2xl p-6 space-y-5 shadow-2xl shadow-black/50">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-xl bg-vault-elevated border border-vault-accent/40 flex items-center justify-center">
+            <div className="w-11 h-11 rounded-xl bg-vault-accent/15 border border-vault-accent/35 flex items-center justify-center shrink-0">
               <CloudUpload className="w-6 h-6 text-vault-accent" />
             </div>
             <div>
-              <h1 className="text-lg font-bold text-vault-soft">
+              <h1 className="text-lg font-semibold text-vault-soft">
                 Migrate Local Vault to Cloud
               </h1>
               <p className="text-xs text-vault-muted">
@@ -413,7 +417,7 @@ export default function VaultApp({ initialItemId = null }: Props) {
           <button
             type="button"
             onClick={handleExportBeforeMigration}
-            className="w-full flex items-center justify-center gap-2 bg-vault-elevated hover:bg-vault-border border border-vault-border text-vault-soft text-sm font-medium py-2.5 rounded-xl transition-colors"
+            className="w-full min-h-[42px] flex items-center justify-center gap-2 bg-vault-elevated hover:bg-vault-border border border-vault-border text-vault-soft text-sm font-medium py-2.5 px-4 rounded-xl transition-colors"
           >
             <Download className="w-4 h-4 text-vault-accent" />
             {backupExported
@@ -431,7 +435,7 @@ export default function VaultApp({ initialItemId = null }: Props) {
             type="button"
             disabled={!backupExported || migrating}
             onClick={handleMigrateLocalToCloud}
-            className="w-full bg-vault-accent hover:bg-vault-accent-hover disabled:bg-vault-elevated disabled:text-vault-muted text-vault-bg text-sm font-semibold py-2.5 rounded-xl transition-colors"
+            className="w-full min-h-[42px] bg-vault-accent hover:bg-vault-accent-hover disabled:bg-vault-elevated disabled:text-vault-muted text-vault-bg text-sm font-semibold py-2.5 px-4 rounded-xl transition-colors"
           >
             {migrating ? 'Uploading Encrypted Blob...' : '2. Upload Encrypted Vault to Cloud'}
           </button>
@@ -439,7 +443,7 @@ export default function VaultApp({ initialItemId = null }: Props) {
           <button
             type="button"
             onClick={() => setNeedsCloudMigration(false)}
-            className="w-full text-xs text-vault-muted hover:text-vault-soft py-1"
+            className="w-full text-xs text-vault-muted hover:text-vault-soft py-1 transition-colors"
           >
             Unlock local copy
           </button>
@@ -447,7 +451,7 @@ export default function VaultApp({ initialItemId = null }: Props) {
           <button
             type="button"
             onClick={handleSignOut}
-            className="w-full flex items-center justify-center gap-1.5 text-xs text-vault-muted hover:text-vault-soft"
+            className="w-full flex items-center justify-center gap-1.5 text-xs text-vault-muted hover:text-vault-soft transition-colors"
           >
             <LogOut className="w-3.5 h-3.5" />
             Sign out

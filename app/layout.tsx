@@ -3,7 +3,15 @@ import localFont from 'next/font/local';
 import { headers } from 'next/headers';
 import './globals.css';
 
-const geist = localFont({ src: './fonts/GeistVF.woff' });
+const geistSans = localFont({
+  src: './fonts/GeistVF.woff',
+  variable: '--font-geist-sans',
+});
+
+const geistMono = localFont({
+  src: './fonts/GeistMonoVF.woff',
+  variable: '--font-geist-mono',
+});
 
 export const dynamic = 'force-dynamic';
 
@@ -31,9 +39,9 @@ export default async function RootLayout({
   await headers();
 
   return (
-    <html lang="en" className="dark">
+    <html lang="en" className={`dark ${geistSans.variable} ${geistMono.variable}`}>
       <body
-        className={`${geist.className} bg-vault-bg text-vault-soft min-h-screen antialiased selection:bg-vault-accent/30 selection:text-vault-soft`}
+        className="font-sans bg-vault-bg text-vault-soft min-h-screen antialiased selection:bg-vault-accent/30 selection:text-vault-soft"
       >
         {children}
       </body>

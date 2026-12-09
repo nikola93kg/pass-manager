@@ -4,12 +4,12 @@
 
 :root {
   color-scheme: dark;
-  --vault-bg: #110024;
-  --vault-surface: #1a0633;
-  --vault-elevated: #240c45;
-  --vault-border: #361861;
-  --vault-accent: #ab7eff;
-  --vault-soft: #f2ebff;
+  --vault-bg: #0b0912;
+  --vault-surface: #13101e;
+  --vault-elevated: #1c172b;
+  --vault-border: #2c2542;
+  --vault-accent: #a78bfa;
+  --vault-soft: #f5f3ff;
 }
 
 * {
@@ -23,30 +23,50 @@ body {
   color: var(--vault-soft);
 }
 
-/* Custom dark-purple scrollbar */
+/* Custom dark-obsidian scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #110024;
+  background: #0b0912;
 }
 ::-webkit-scrollbar-thumb {
-  background: #3b1c6b;
+  background: #2c2542;
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #5b2ea3;
+  background: #433864;
 }
 
-/* Accessible focus ring using NMark accent purple */
+/* Accessible focus ring using NMark accent violet */
 *:focus-visible {
-  outline: 2px solid #ab7eff;
+  outline: 2px solid #a78bfa;
   outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 @layer utilities {
   .text-balance {
     text-wrap: balance;
+  }
+
+  .vault-backdrop {
+    background-color: var(--vault-bg);
+    background-image: radial-gradient(
+      ellipse 75% 45% at 50% -10%,
+      rgba(167, 139, 250, 0.12),
+      transparent 70%
+    );
   }
 }

@@ -344,17 +344,19 @@ export default function SettingsPanel() {
   };
 
   return (
-    <div className="flex-1 overflow-y-auto p-6">
-      <div className="max-w-xl space-y-6">
+    <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+      <div className="max-w-2xl mx-auto space-y-6 pb-8">
         <div>
-          <h2 className="text-xl font-bold text-vault-soft">Security &amp; Settings</h2>
-          <p className="text-xs text-vault-muted mt-1">
+          <h2 className="text-xl font-semibold text-vault-soft tracking-tight">
+            Security &amp; Settings
+          </h2>
+          <p className="text-xs text-vault-muted mt-1 leading-relaxed">
             All vault changes are encrypted locally with AES-256-GCM (AAD) before storage.
           </p>
         </div>
 
         {/* Auto-Lock & Session Security */}
-        <section className="bg-vault-surface border border-vault-border rounded-2xl p-5 space-y-4">
+        <section className="bg-vault-surface border border-vault-border rounded-2xl p-5 sm:p-6 space-y-4">
           <div className="flex items-center gap-2 text-sm font-semibold text-vault-soft">
             <Lock className="w-4 h-4 text-vault-accent" />
             Auto-Lock &amp; Clipboard Security
@@ -431,7 +433,7 @@ export default function SettingsPanel() {
         </section>
 
         {/* Change Master Password */}
-        <section className="bg-vault-surface border border-vault-border rounded-2xl p-5">
+        <section className="bg-vault-surface border border-vault-border rounded-2xl p-5 sm:p-6">
           <div className="flex items-center gap-2 text-sm font-semibold text-vault-soft mb-4">
             <ShieldCheck className="w-4 h-4 text-vault-accent" />
             Rotate Master Password
@@ -503,7 +505,7 @@ export default function SettingsPanel() {
         </section>
 
         {/* Verified Backup & Restore */}
-        <section className="bg-vault-surface border border-vault-border rounded-2xl p-5 space-y-4">
+        <section className="bg-vault-surface border border-vault-border rounded-2xl p-5 sm:p-6 space-y-4">
           <div className="flex items-center gap-2 text-sm font-semibold text-vault-soft">
             <Download className="w-4 h-4 text-vault-accent" />
             Encrypted Backup &amp; Verified Import
@@ -638,14 +640,18 @@ export default function SettingsPanel() {
 
         {/* Encrypted Recovery Snapshots */}
         <div className="flex flex-wrap items-center gap-3">
-          <button type="button" disabled={snapshotBusy} onClick={() => void handleLoadCloudSnapshots()}
-            className="rounded-lg border border-vault-border px-3 py-2 text-sm text-vault-soft">
+          <button
+            type="button"
+            disabled={snapshotBusy}
+            onClick={() => void handleLoadCloudSnapshots()}
+            className="min-h-[40px] rounded-xl bg-vault-surface hover:bg-vault-elevated border border-vault-border px-4 py-2 text-sm font-medium text-vault-soft transition-colors"
+          >
             Load cloud recovery snapshots
           </button>
           {snapshotMessage && <p role="status" className="text-xs text-vault-muted">{snapshotMessage}</p>}
         </div>
         {snapshots.length + cloudSnapshots.length > 0 && (
-          <section className="bg-vault-surface border border-vault-border rounded-2xl p-5 space-y-3">
+          <section className="bg-vault-surface border border-vault-border rounded-2xl p-5 sm:p-6 space-y-3">
             <div className="flex items-center gap-2 text-sm font-semibold text-vault-soft">
               <History className="w-4 h-4 text-vault-accent" />
               Encrypted Recovery Snapshots ({snapshots.length + cloudSnapshots.length})
@@ -722,7 +728,7 @@ export default function SettingsPanel() {
         )}
 
         {/* Safe Reset Danger Zone */}
-        <section className="bg-vault-surface border border-red-900/50 rounded-2xl p-5 space-y-3">
+        <section className="bg-vault-surface border border-red-900/50 rounded-2xl p-5 sm:p-6 space-y-3">
           <div className="flex items-center gap-2 text-sm font-semibold text-red-300">
             <AlertTriangle className="w-4 h-4 text-red-400" />
             Safe Local Vault Reset

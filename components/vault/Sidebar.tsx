@@ -1,9 +1,11 @@
 // ============================================================
 // Sidebar — NMark Pass Vault Navigation, Sync Status, Lock
+// Supports fixed desktop rail and slide-over mobile drawer.
 // ============================================================
 
 'use client';
 
+import { useEffect } from 'react';
 import { useVaultStore } from '@/store/vaultStore';
 import { exportVault, triggerDownload } from '@/lib/vaultService';
 import {
@@ -21,6 +23,7 @@ import {
   AlertTriangle,
   RefreshCw,
   LogOut,
+  X,
 } from 'lucide-react';
 import type { ActiveView } from './VaultLayout';
 
@@ -29,6 +32,8 @@ interface Props {
   onViewChange: (v: ActiveView) => void;
   userEmail?: string | null;
   onSignOut?: () => void;
+  mobileOpen?: boolean;
+  onMobileClose?: () => void;
 }
 
 type NavItem = {
@@ -44,10 +49,26 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'licno', label: 'Lično', icon: <User className="w-4 h-4" /> },
 ];
 
-export default function Sidebar({ activeView, onViewChange, userEmail, onSignOut }: Props) {
+export default function Sidebar({
+  activeView,
+  onViewChange,
+  userEmail,
+  onSignOut,
+  mobileOpen = false,
+  onMobileClose,
+}: Props) {
   const { lock, vault, syncMode, syncStatus, hasUnsavedChanges, revision, retrySave } =
     useVaultStore();
   const itemCount = vault?.items?.length ?? 0;
+
+  useEffect(() => {
+    if (!mobileOpen || !onMobileClose) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onMobileClose();
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [mobileOpen, onMobileClose]);
 
   const countFor = (cat: string) =>
     vault?.items?.filter((i) => i.category === cat).length ?? 0;
@@ -65,12 +86,17 @@ export default function Sidebar({ activeView, onViewChange, userEmail, onSignOut
     triggerDownload(json, filename);
   };
 
+  const selectView = (view: ActiveView) => {
+    onViewChange(view);
+    onMobileClose?.();
+  };
+
   const renderSyncBadge = () => {
     if (syncStatus === 'saving') {
       return (
         <div className="flex items-center gap-2 text-xs text-vault-accent">
           <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" />
-          <span>Encrypting &amp; saving...</span>
+          <span className="truncate">Encrypting &amp; saving...</span>
         </div>
       );
     }
@@ -78,7 +104,7 @@ export default function Sidebar({ activeView, onViewChange, userEmail, onSignOut
       return (
         <div className="flex items-center gap-2 text-xs text-amber-300">
           <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-          <span>Sync conflict (rev #{revision})</span>
+          <span className="truncate font-mono tabular-nums">Sync conflict · rev #{revision}</span>
         </div>
       );
     }
@@ -87,7 +113,7 @@ export default function Sidebar({ activeView, onViewChange, userEmail, onSignOut
         <button
           type="button"
           onClick={() => void retrySave()}
-          className="w-full flex items-center gap-2 text-xs text-amber-300 hover:text-amber-200 text-left"
+          className="w-full flex items-center gap-2 text-xs text-amber-300 hover:text-amber-200 text-left transition-colors"
           title="Click to retry sync"
         >
           <CloudOff className="w-3.5 h-3.5 shrink-0" />
@@ -99,115 +125,182 @@ export default function Sidebar({ activeView, onViewChange, userEmail, onSignOut
       return (
         <div className="flex items-center gap-2 text-xs text-emerald-300">
           <Cloud className="w-3.5 h-3.5 shrink-0" />
-          <span>Cloud synced · rev #{revision}</span>
+          <span className="truncate">
+            Cloud synced · <span className="font-mono tabular-nums">rev #{revision}</span>
+          </span>
         </div>
       );
     }
     return (
       <div className="flex items-center gap-2 text-xs text-vault-muted">
         <HardDrive className="w-3.5 h-3.5 text-vault-accent shrink-0" />
-        <span>Local vault · rev #{revision}</span>
+        <span className="truncate">
+          Local vault · <span className="font-mono tabular-nums">rev #{revision}</span>
+        </span>
       </div>
     );
   };
 
-  return (
-    <aside className="w-60 bg-vault-surface border-r border-vault-border flex flex-col shrink-0">
+  const renderRailContent = (isDrawer: boolean) => (
+    <>
       {/* Brand Header */}
-      <div className="px-4 py-5 border-b border-vault-border">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-vault-elevated border border-vault-accent/40 flex items-center justify-center">
+      <div className="px-4 py-4 border-b border-vault-border flex items-center justify-between gap-2">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-9 h-9 rounded-xl bg-vault-accent/15 border border-vault-accent/30 flex items-center justify-center shrink-0">
             <ShieldCheck className="w-5 h-5 text-vault-accent" />
           </div>
           <div className="min-w-0">
-            <span className="font-bold text-vault-soft text-sm block leading-tight">
+            <span className="font-semibold text-vault-soft text-sm block leading-tight tracking-tight">
               NMark Pass Vault
             </span>
-            <span className="text-[11px] text-vault-muted block truncate">
+            <span className="text-[11px] text-vault-muted block truncate mt-0.5">
               {userEmail ?? 'Zero-Knowledge v2'}
             </span>
           </div>
         </div>
+
+        {isDrawer && onMobileClose && (
+          <button
+            type="button"
+            onClick={onMobileClose}
+            aria-label="Close navigation"
+            className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-xl text-vault-muted hover:text-vault-soft hover:bg-vault-elevated transition-colors shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
       </div>
 
       {/* Sync Status Pill */}
-      <div className="px-3 py-2.5 border-b border-vault-border/70 bg-vault-bg/40">
+      <div className="mx-3 mt-3 px-3 py-2 rounded-xl bg-vault-bg/70 border border-vault-border/80">
         {renderSyncBadge()}
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 px-2.5 py-3 space-y-1 overflow-y-auto">
-        {NAV_ITEMS.map((item) => {
-          const count = getCounts(item.id);
-          const active = activeView === item.id;
-          return (
-            <button
-              key={item.id}
-              onClick={() => onViewChange(item.id)}
-              className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-colors text-left ${
-                active
-                  ? 'bg-vault-accent text-vault-bg font-semibold shadow-sm shadow-vault-accent/20'
-                  : 'text-vault-muted hover:bg-vault-elevated hover:text-vault-soft'
-              }`}
-            >
-              {item.icon}
-              <span className="flex-1">{item.label}</span>
-              {count !== null && count > 0 && (
-                <span
-                  className={`text-xs px-2 py-0.5 rounded-full font-mono ${
+      <nav className="flex-1 px-3 py-4 space-y-5 overflow-y-auto" aria-label="Vault navigation">
+        <div>
+          <p className="px-2.5 pb-1.5 text-[11px] font-medium text-vault-muted/80">
+            Vault
+          </p>
+          <div className="space-y-1">
+            {NAV_ITEMS.map((item) => {
+              const count = getCounts(item.id);
+              const active = activeView === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => selectView(item.id)}
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors text-left border ${
                     active
-                      ? 'bg-vault-bg/20 text-vault-bg'
-                      : 'bg-vault-elevated text-vault-muted'
+                      ? 'bg-vault-accent/15 text-vault-soft border-vault-accent/30 font-semibold'
+                      : 'border-transparent text-vault-muted hover:bg-vault-elevated/80 hover:text-vault-soft font-medium'
                   }`}
                 >
-                  {count}
-                </span>
-              )}
-            </button>
-          );
-        })}
+                  <span className={active ? 'text-vault-accent' : 'text-vault-muted'}>
+                    {item.icon}
+                  </span>
+                  <span className="flex-1 truncate">{item.label}</span>
+                  {count !== null && count > 0 && (
+                    <span
+                      className={`text-xs px-2 py-0.5 rounded-full font-mono tabular-nums ${
+                        active
+                          ? 'bg-vault-accent/20 text-vault-soft'
+                          : 'bg-vault-elevated text-vault-muted'
+                      }`}
+                    >
+                      {count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
-        <div className="border-t border-vault-border my-2.5" />
-
-        <button
-          onClick={() => onViewChange('settings')}
-          className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-colors text-left ${
-            activeView === 'settings'
-              ? 'bg-vault-accent text-vault-bg font-semibold'
-              : 'text-vault-muted hover:bg-vault-elevated hover:text-vault-soft'
-          }`}
-        >
-          <Settings className="w-4 h-4" />
-          Security &amp; Settings
-        </button>
+        <div>
+          <p className="px-2.5 pb-1.5 text-[11px] font-medium text-vault-muted/80">
+            Workspace
+          </p>
+          <button
+            type="button"
+            onClick={() => selectView('settings')}
+            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors text-left border ${
+              activeView === 'settings'
+                ? 'bg-vault-accent/15 text-vault-soft border-vault-accent/30 font-semibold'
+                : 'border-transparent text-vault-muted hover:bg-vault-elevated/80 hover:text-vault-soft font-medium'
+            }`}
+          >
+            <span className={activeView === 'settings' ? 'text-vault-accent' : 'text-vault-muted'}>
+              <Settings className="w-4 h-4" />
+            </span>
+            <span className="truncate">Security &amp; Settings</span>
+          </button>
+        </div>
       </nav>
 
       {/* Bottom Actions */}
-      <div className="px-2.5 py-3 border-t border-vault-border space-y-1">
+      <div className="px-3 py-3 border-t border-vault-border space-y-1 bg-vault-surface">
         <button
+          type="button"
           onClick={handleExport}
-          className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium text-vault-muted hover:bg-vault-elevated hover:text-vault-soft transition-colors"
+          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-vault-muted hover:bg-vault-elevated hover:text-vault-soft transition-colors text-left"
         >
-          <Download className="w-4 h-4 text-vault-accent" />
-          Export Encrypted Backup
+          <Download className="w-4 h-4 text-vault-accent shrink-0" />
+          <span className="truncate">Export Encrypted Backup</span>
         </button>
         <button
-          onClick={() => lock()}
-          className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium text-red-300 hover:bg-red-950/50 hover:text-red-200 transition-colors"
+          type="button"
+          onClick={() => {
+            onMobileClose?.();
+            lock();
+          }}
+          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-red-300 hover:bg-red-950/50 hover:text-red-200 transition-colors text-left"
         >
-          <Lock className="w-4 h-4" />
-          Lock Vault
+          <Lock className="w-4 h-4 shrink-0" />
+          <span className="truncate">Lock Vault</span>
         </button>
         {syncMode === 'cloud' && onSignOut && (
           <button
-            onClick={onSignOut}
-            className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium text-vault-muted hover:bg-vault-elevated hover:text-vault-soft transition-colors"
+            type="button"
+            onClick={() => {
+              onMobileClose?.();
+              onSignOut();
+            }}
+            className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium text-vault-muted hover:bg-vault-elevated hover:text-vault-soft transition-colors text-left"
           >
-            <LogOut className="w-3.5 h-3.5" />
-            Sign Out Session
+            <LogOut className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Sign Out Session</span>
           </button>
         )}
       </div>
-    </aside>
+    </>
+  );
+
+  return (
+    <>
+      {/* Desktop Rail */}
+      <aside className="hidden lg:flex w-64 bg-vault-surface border-r border-vault-border flex-col shrink-0">
+        {renderRailContent(false)}
+      </aside>
+
+      {/* Mobile Drawer */}
+      {mobileOpen && (
+        <div
+          className="fixed inset-0 z-40 lg:hidden flex"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Vault navigation"
+        >
+          <div
+            className="fixed inset-0 bg-black/70 backdrop-blur-sm"
+            onClick={onMobileClose}
+          />
+          <aside className="relative z-10 w-72 max-w-[85vw] bg-vault-surface border-r border-vault-border flex flex-col shadow-2xl shadow-black/70">
+            {renderRailContent(true)}
+          </aside>
+        </div>
+      )}
+    </>
   );
 }
