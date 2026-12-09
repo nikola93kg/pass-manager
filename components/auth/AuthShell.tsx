@@ -41,19 +41,19 @@ export default function AuthShell({
           <div className="relative inline-flex items-center justify-center">
             <div
               aria-hidden="true"
-              className="absolute w-40 h-40 rounded-full bg-[#7c3aed]/20 blur-3xl pointer-events-none"
+              className="absolute w-56 h-56 rounded-full bg-[#7c3aed]/25 blur-3xl pointer-events-none"
             />
             <img
               src="/vault-icon.webp"
               alt="NMark Pass Vault"
-              width={96}
-              height={96}
+              width={160}
+              height={160}
               draggable={false}
-              className="relative w-24 h-24 object-contain drop-shadow-[0_18px_32px_rgba(124,58,237,0.28)] select-none"
+              className="relative w-36 h-36 xl:w-40 xl:h-40 object-contain drop-shadow-[0_24px_44px_rgba(124,58,237,0.34)] select-none"
             />
           </div>
 
-          <div className="mt-8 max-w-sm">
+          <div className="mt-7 max-w-sm">
             <p className="text-[32px] xl:text-[36px] font-semibold tracking-[-0.035em] leading-[1.1] text-zinc-50 text-balance">
               Private vault, decrypted only on your device.
             </p>
@@ -102,14 +102,14 @@ export default function AuthShell({
       <main className="flex flex-col justify-between min-h-[100dvh] lg:min-h-0 px-6 py-7 sm:px-10 lg:px-14 xl:px-20 bg-[#0c0c10]">
         {/* Mobile Header */}
         <div className="lg:hidden flex items-center justify-between pb-8 max-w-[380px] w-full mx-auto">
-          <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex items-center gap-3 min-w-0">
             <img
               src="/vault-icon.webp"
               alt="NMark Pass Vault"
-              width={40}
-              height={40}
+              width={48}
+              height={48}
               draggable={false}
-              className="w-10 h-10 object-contain drop-shadow-[0_6px_16px_rgba(124,58,237,0.3)] shrink-0 select-none"
+              className="w-12 h-12 object-contain drop-shadow-[0_8px_18px_rgba(124,58,237,0.32)] shrink-0 select-none"
             />
             <span className="text-sm font-semibold tracking-[-0.02em] text-zinc-100 truncate">
               NMark Pass Vault
