@@ -42,23 +42,23 @@ export default function AuthShell({
           <span className="font-mono text-[11px] text-zinc-600">v2</span>
         </div>
 
-        <div className="my-auto py-12">
+        <div className="my-auto py-12 flex flex-col items-center text-center">
           <div className="relative inline-flex items-center justify-center">
             <div
               aria-hidden="true"
-              className="absolute w-56 h-56 rounded-full bg-[#7c3aed]/25 blur-3xl pointer-events-none"
+              className="absolute w-72 h-72 xl:w-80 xl:h-80 rounded-full bg-[#7c3aed]/25 blur-3xl pointer-events-none"
             />
             <img
               src="/vault-icon.webp"
               alt="NMark Pass Vault"
-              width={160}
-              height={160}
+              width={288}
+              height={288}
               draggable={false}
-              className="relative w-36 h-36 xl:w-40 xl:h-40 object-contain drop-shadow-[0_24px_44px_rgba(124,58,237,0.34)] select-none"
+              className="relative w-56 h-56 xl:w-72 xl:h-72 object-contain drop-shadow-[0_28px_56px_rgba(124,58,237,0.38)] select-none"
             />
           </div>
 
-          <div className="mt-7 max-w-sm">
+          <div className="mt-6 max-w-sm mx-auto">
             <p className="text-[32px] xl:text-[36px] font-semibold tracking-[-0.035em] leading-[1.1] text-zinc-50 text-balance">
               Private vault, decrypted only on your device.
             </p>
