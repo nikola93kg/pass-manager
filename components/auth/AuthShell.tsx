@@ -31,9 +31,14 @@ export default function AuthShell({
       {/* Left Showcase Pane */}
       <aside className="hidden lg:flex flex-col justify-between p-10 xl:p-14 bg-[#07070a] border-r border-white/[0.07] relative overflow-hidden">
         <div className="flex items-center justify-between gap-4">
-          <span className="text-[13px] font-medium tracking-[-0.01em] text-zinc-400">
-            NMark Pass Vault
-          </span>
+          <img
+            src="/nmark-logo.png"
+            alt="NMark Designs"
+            width={134}
+            height={40}
+            draggable={false}
+            className="h-9 xl:h-10 w-auto object-contain brightness-0 invert opacity-90 select-none"
+          />
           <span className="font-mono text-[11px] text-zinc-600">v2</span>
         </div>
 
@@ -111,9 +116,14 @@ export default function AuthShell({
               draggable={false}
               className="w-12 h-12 object-contain drop-shadow-[0_8px_18px_rgba(124,58,237,0.32)] shrink-0 select-none"
             />
-            <span className="text-sm font-semibold tracking-[-0.02em] text-zinc-100 truncate">
-              NMark Pass Vault
-            </span>
+            <img
+              src="/nmark-logo.png"
+              alt="NMark Designs"
+              width={108}
+              height={32}
+              draggable={false}
+              className="h-8 w-auto object-contain brightness-0 invert opacity-90 select-none"
+            />
           </div>
           {step && (
             <span className="font-mono text-xs tabular-nums text-zinc-500 shrink-0">
