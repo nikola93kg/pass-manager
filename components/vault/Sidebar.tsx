@@ -16,7 +16,6 @@ import {
   Settings,
   Download,
   Lock,
-  ShieldCheck,
   Cloud,
   CloudOff,
   HardDrive,
@@ -146,9 +145,14 @@ export default function Sidebar({
       {/* Brand Header */}
       <div className="px-4 py-4 border-b border-vault-border flex items-center justify-between gap-2">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-9 h-9 rounded-xl bg-vault-accent/15 border border-vault-accent/30 flex items-center justify-center shrink-0">
-            <ShieldCheck className="w-5 h-5 text-vault-accent" />
-          </div>
+          <img
+            src="/vault-icon.webp"
+            alt="NMark Pass Vault"
+            width={36}
+            height={36}
+            draggable={false}
+            className="w-9 h-9 object-contain shrink-0 drop-shadow-[0_6px_14px_rgba(124,58,237,0.25)] select-none"
+          />
           <div className="min-w-0">
             <span className="font-semibold text-vault-soft text-sm block leading-tight tracking-tight">
               NMark Pass Vault

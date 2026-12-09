@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { ArrowLeft, KeyRound } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import AuthShell from './AuthShell';
 
 interface Props {
@@ -9,6 +9,9 @@ interface Props {
   onVerified: () => void;
   onSignOut: () => void;
 }
+
+const PRIMARY_BTN_CLASS =
+  'w-full h-11 rounded-[10px] bg-[#f4f2f8] hover:bg-white active:scale-[0.99] disabled:bg-white/[0.08] disabled:text-zinc-500 disabled:active:scale-100 text-[#09090b] font-medium text-sm transition-all flex items-center justify-center gap-2';
 
 export default function MfaGatePage({ userEmail, onVerified, onSignOut }: Props) {
   const [code, setCode] = useState('');
@@ -47,73 +50,73 @@ export default function MfaGatePage({ userEmail, onVerified, onSignOut }: Props)
   return (
     <AuthShell
       title="Verify your authenticator"
-      subtitle={`Enter the six-digit code for ${userEmail ?? 'your Pass Vault account'}.`}
+      subtitle={`Enter the 6-digit code for ${userEmail ?? 'your Pass Vault account'}.`}
       step={2}
-      maxWidth="sm"
-      footer="Time-based one-time password · Codes refresh every 30 seconds"
+      footer="Codes refresh every 30 seconds in your authenticator app."
     >
-      <div className="bg-vault-surface/95 border border-vault-border rounded-2xl p-5 sm:p-6 space-y-4 shadow-2xl shadow-black/50">
-        <form onSubmit={verify} className="space-y-4">
-          <div>
+      <form onSubmit={verify} className="space-y-4">
+        <div>
+          <div className="flex items-center justify-between mb-2">
             <label
               htmlFor="authenticator-code"
-              className="flex items-center justify-between text-sm font-medium text-vault-soft/90 mb-2"
+              className="block text-[13px] font-medium text-zinc-300"
             >
-              <span>Authenticator code</span>
-              <span className="inline-flex items-center gap-1 text-xs text-vault-muted font-normal">
-                <KeyRound className="w-3.5 h-3.5 text-vault-accent" />
-                6 digits
-              </span>
+              Authenticator code
             </label>
-            <input
-              id="authenticator-code"
-              autoComplete="one-time-code"
-              inputMode="numeric"
-              pattern="[0-9]{6}"
-              maxLength={6}
-              required
-              autoFocus
-              value={code}
-              onChange={(event) => setCode(event.target.value)}
-              placeholder="000000"
-              className="w-full rounded-xl border border-vault-border bg-vault-bg px-4 py-3 text-center text-2xl font-mono tracking-[0.35em] tabular-nums text-vault-soft placeholder-vault-muted/35 focus:outline-none focus:border-vault-accent focus:ring-1 focus:ring-vault-accent transition-colors"
-            />
+            <span className="font-mono text-[11px] text-zinc-500 tabular-nums">
+              6 digits
+            </span>
           </div>
+          <input
+            id="authenticator-code"
+            autoComplete="one-time-code"
+            inputMode="numeric"
+            pattern="[0-9]{6}"
+            maxLength={6}
+            required
+            autoFocus
+            value={code}
+            onChange={(event) => setCode(event.target.value)}
+            placeholder="000000"
+            className="w-full h-12 rounded-[10px] bg-white/[0.035] border border-white/[0.10] px-4 text-center text-2xl font-mono tracking-[0.38em] tabular-nums text-zinc-100 placeholder:text-zinc-600 hover:border-white/[0.18] focus:outline-none focus:border-violet-400/80 focus:bg-white/[0.05] focus:ring-2 focus:ring-violet-500/20 transition-colors"
+          />
+        </div>
 
-          {error && (
-            <div
-              role="alert"
-              className="bg-red-950/60 border border-red-700/70 text-red-200 text-sm rounded-xl px-4 py-3"
-            >
-              {error}
-            </div>
-          )}
+        {error && (
+          <div
+            role="alert"
+            className="rounded-[10px] bg-red-500/10 border border-red-500/25 px-3.5 py-2.5 text-[13px] text-red-200 leading-relaxed"
+          >
+            {error}
+          </div>
+        )}
 
+        <div className="pt-1 space-y-2">
           <button
             type="submit"
             disabled={busy || !/^\d{6}$/.test(code)}
-            className="w-full min-h-[44px] rounded-xl bg-vault-accent hover:bg-vault-accent-hover disabled:bg-vault-elevated disabled:text-vault-muted py-2.5 px-4 text-sm font-semibold text-vault-bg transition-colors flex items-center justify-center gap-2"
+            className={PRIMARY_BTN_CLASS}
           >
             {busy ? (
               <>
-                <div className="w-4 h-4 border-2 border-vault-bg border-t-transparent rounded-full animate-spin" />
+                <div className="w-4 h-4 border-2 border-[#09090b] border-t-transparent rounded-full animate-spin" />
                 Verifying…
               </>
             ) : (
               'Verify code'
             )}
           </button>
-        </form>
 
-        <button
-          type="button"
-          onClick={onSignOut}
-          className="w-full min-h-[38px] inline-flex items-center justify-center gap-2 text-xs font-medium text-vault-muted hover:text-vault-soft rounded-xl hover:bg-vault-elevated/60 transition-colors"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          Return to sign in
-        </button>
-      </div>
+          <button
+            type="button"
+            onClick={onSignOut}
+            className="w-full h-10 inline-flex items-center justify-center gap-2 text-xs font-medium text-zinc-400 hover:text-zinc-100 rounded-[10px] hover:bg-white/[0.04] transition-colors"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            Return to sign in
+          </button>
+        </div>
+      </form>
     </AuthShell>
   );
 }

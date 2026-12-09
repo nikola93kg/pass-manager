@@ -1,113 +1,153 @@
 // ============================================================
-// AuthShell — Unified presentational shell for Sign-In, MFA,
-// Setup, Unlock, and pre-vault security gates.
+// AuthShell — Asymmetric Obsidian Split Shell for Sign-In, MFA,
+// Setup, and Master Password Unlock.
 // ============================================================
 
-import { ShieldCheck } from 'lucide-react';
-
 interface Props {
-  title?: string;
+  title: string;
   subtitle?: string;
   step?: 1 | 2 | 3;
-  maxWidth?: 'sm' | 'md';
   badge?: React.ReactNode;
   footer?: React.ReactNode;
   children: React.ReactNode;
 }
 
 const STEPS = [
-  { num: 1, label: 'Sign in' },
-  { num: 2, label: 'Authenticator' },
-  { num: 3, label: 'Vault' },
+  { num: 1, code: '01', label: 'Admin sign-in' },
+  { num: 2, code: '02', label: 'Authenticator' },
+  { num: 3, code: '03', label: 'Master key' },
 ] as const;
 
 export default function AuthShell({
-  title = 'NMark Pass Vault',
+  title,
   subtitle,
   step,
-  maxWidth = 'md',
   badge,
   footer,
   children,
 }: Props) {
-  const widthClass = maxWidth === 'sm' ? 'max-w-sm' : 'max-w-md';
-
   return (
-    <div className="vault-backdrop min-h-[100dvh] flex items-center justify-center p-4 sm:p-6">
-      <div className={`w-full ${widthClass}`}>
-        <div className="flex flex-col items-center text-center mb-6">
-          <div className="w-14 h-14 bg-vault-surface border border-vault-accent/35 rounded-2xl flex items-center justify-center mb-4 shadow-lg shadow-vault-accent/10">
-            <ShieldCheck className="w-7 h-7 text-vault-accent" aria-hidden="true" />
-          </div>
-
-          {title !== 'NMark Pass Vault' && (
-            <p className="text-xs font-medium text-vault-muted mb-1">
-              NMark Pass Vault
-            </p>
-          )}
-
-          <h1 className="text-2xl font-semibold text-vault-soft tracking-tight">
-            {title}
-          </h1>
-
-          {subtitle && (
-            <p className="text-vault-muted text-sm mt-1.5 leading-relaxed max-w-xs sm:max-w-sm">
-              {subtitle}
-            </p>
-          )}
-
-          {step && (
-            <ol
-              aria-label="Authentication progress"
-              className="mt-4 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-vault-surface/90 border border-vault-border text-[11px]"
-            >
-              {STEPS.map((s, idx) => {
-                const isActive = s.num === step;
-                const isDone = s.num < step;
-                return (
-                  <li key={s.num} className="inline-flex items-center gap-1.5">
-                    <span
-                      className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full transition-colors ${
-                        isActive
-                          ? 'bg-vault-accent/20 text-vault-soft font-semibold border border-vault-accent/35'
-                          : isDone
-                            ? 'text-emerald-300 font-medium'
-                            : 'text-vault-muted/75'
-                      }`}
-                    >
-                      <span
-                        className={`w-1.5 h-1.5 rounded-full ${
-                          isActive
-                            ? 'bg-vault-accent'
-                            : isDone
-                              ? 'bg-emerald-400'
-                              : 'bg-vault-border'
-                        }`}
-                      />
-                      {s.label}
-                    </span>
-                    {idx < STEPS.length - 1 && (
-                      <span className="text-vault-border select-none" aria-hidden="true">
-                        /
-                      </span>
-                    )}
-                  </li>
-                );
-              })}
-            </ol>
-          )}
-
-          {badge && <div className="mt-3">{badge}</div>}
+    <div className="lg:grid lg:grid-cols-[minmax(380px,44%)_1fr] min-h-[100dvh] bg-[#0c0c10] text-zinc-100">
+      {/* Left Showcase Pane */}
+      <aside className="hidden lg:flex flex-col justify-between p-10 xl:p-14 bg-[#07070a] border-r border-white/[0.07] relative overflow-hidden">
+        <div className="flex items-center justify-between gap-4">
+          <span className="text-[13px] font-medium tracking-[-0.01em] text-zinc-400">
+            NMark Pass Vault
+          </span>
+          <span className="font-mono text-[11px] text-zinc-600">v2</span>
         </div>
 
-        {children}
+        <div className="my-auto py-12">
+          <div className="relative inline-flex items-center justify-center">
+            <div
+              aria-hidden="true"
+              className="absolute w-40 h-40 rounded-full bg-[#7c3aed]/20 blur-3xl pointer-events-none"
+            />
+            <img
+              src="/vault-icon.webp"
+              alt="NMark Pass Vault"
+              width={96}
+              height={96}
+              draggable={false}
+              className="relative w-24 h-24 object-contain drop-shadow-[0_18px_32px_rgba(124,58,237,0.28)] select-none"
+            />
+          </div>
 
-        {footer && (
-          <p className="text-center text-xs text-vault-muted/75 mt-6 leading-relaxed">
-            {footer}
-          </p>
+          <div className="mt-8 max-w-sm">
+            <p className="text-[32px] xl:text-[36px] font-semibold tracking-[-0.035em] leading-[1.1] text-zinc-50 text-balance">
+              Private vault, decrypted only on your device.
+            </p>
+            <p className="mt-3.5 text-sm leading-relaxed text-zinc-400">
+              Separate admin sign-in and master key boundaries. Plaintext credentials
+              never leave this browser.
+            </p>
+          </div>
+        </div>
+
+        {step ? (
+          <ol
+            aria-label="Authentication boundaries"
+            className="grid grid-cols-3 gap-4 border-t border-white/[0.07]"
+          >
+            {STEPS.map((s) => {
+              const isActive = s.num === step;
+              const isDone = s.num < step;
+              return (
+                <li
+                  key={s.num}
+                  className={`pt-4 -mt-px border-t transition-colors ${
+                    isActive
+                      ? 'border-violet-400 text-zinc-100'
+                      : isDone
+                        ? 'border-emerald-400/60 text-zinc-400'
+                        : 'border-transparent text-zinc-600'
+                  }`}
+                >
+                  <span className="block font-mono text-[11px] tabular-nums opacity-80">
+                    {s.code}
+                  </span>
+                  <span className="mt-1 block text-xs font-medium leading-snug">
+                    {s.label}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        ) : (
+          <div className="h-4" />
         )}
-      </div>
+      </aside>
+
+      {/* Right Action Pane */}
+      <main className="flex flex-col justify-between min-h-[100dvh] lg:min-h-0 px-6 py-7 sm:px-10 lg:px-14 xl:px-20 bg-[#0c0c10]">
+        {/* Mobile Header */}
+        <div className="lg:hidden flex items-center justify-between pb-8 max-w-[380px] w-full mx-auto">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <img
+              src="/vault-icon.webp"
+              alt="NMark Pass Vault"
+              width={40}
+              height={40}
+              draggable={false}
+              className="w-10 h-10 object-contain drop-shadow-[0_6px_16px_rgba(124,58,237,0.3)] shrink-0 select-none"
+            />
+            <span className="text-sm font-semibold tracking-[-0.02em] text-zinc-100 truncate">
+              NMark Pass Vault
+            </span>
+          </div>
+          {step && (
+            <span className="font-mono text-xs tabular-nums text-zinc-500 shrink-0">
+              Step {step} / 3
+            </span>
+          )}
+        </div>
+
+        {/* Main Form Column */}
+        <div className="flex-1 flex items-center justify-center">
+          <div className="w-full max-w-[380px]">
+            <h1 className="text-[26px] sm:text-[28px] font-semibold tracking-[-0.03em] leading-tight text-zinc-50">
+              {title}
+            </h1>
+
+            {subtitle && (
+              <p className="mt-2 text-sm text-zinc-400 leading-relaxed">
+                {subtitle}
+              </p>
+            )}
+
+            {badge && <div className="mt-4">{badge}</div>}
+
+            <div className="mt-7">{children}</div>
+          </div>
+        </div>
+
+        {/* Footer */}
+        <footer className="pt-8 max-w-[380px] w-full mx-auto">
+          {footer && (
+            <p className="text-xs text-zinc-500 leading-relaxed">{footer}</p>
+          )}
+        </footer>
+      </main>
     </div>
   );
 }

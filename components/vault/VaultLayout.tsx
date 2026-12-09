@@ -89,9 +89,14 @@ export default function VaultLayout({ userEmail, onSignOut }: Props) {
           >
             <Menu className="w-4 h-4" />
           </button>
-          <div className="w-7 h-7 rounded-lg bg-vault-accent/15 border border-vault-accent/30 flex items-center justify-center shrink-0">
-            <ShieldCheck className="w-4 h-4 text-vault-accent" />
-          </div>
+          <img
+            src="/vault-icon.webp"
+            alt="NMark Pass Vault"
+            width={28}
+            height={28}
+            draggable={false}
+            className="w-7 h-7 object-contain shrink-0 select-none"
+          />
           <div className="min-w-0">
             <p className="text-sm font-semibold text-vault-soft truncate leading-tight">
               {MOBILE_VIEW_TITLES[activeView]}

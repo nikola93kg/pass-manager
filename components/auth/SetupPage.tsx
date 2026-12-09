@@ -15,7 +15,7 @@ import {
 } from '@/lib/vaultService';
 import { MAX_VAULT_JSON_BYTES } from '@/lib/crypto';
 import { useVaultStore } from '@/store/vaultStore';
-import { Eye, EyeOff, Lock, Upload, LogOut } from 'lucide-react';
+import { Eye, EyeOff, Upload, LogOut } from 'lucide-react';
 import AuthShell from './AuthShell';
 
 interface Props {
@@ -30,9 +30,15 @@ const STRENGTH_COLORS = [
   'bg-red-500',
   'bg-orange-500',
   'bg-amber-400',
-  'bg-vault-accent',
+  'bg-violet-400',
   'bg-emerald-400',
 ];
+
+const INPUT_CLASS =
+  'w-full h-11 rounded-[10px] bg-white/[0.035] border border-white/[0.10] px-3.5 text-sm text-zinc-100 placeholder:text-zinc-500 hover:border-white/[0.18] focus:outline-none focus:border-violet-400/80 focus:bg-white/[0.05] focus:ring-2 focus:ring-violet-500/20 transition-colors';
+
+const PRIMARY_BTN_CLASS =
+  'w-full h-11 rounded-[10px] bg-[#f4f2f8] hover:bg-white active:scale-[0.99] disabled:bg-white/[0.08] disabled:text-zinc-500 disabled:active:scale-100 text-[#09090b] font-medium text-sm transition-all flex items-center justify-center gap-2';
 
 function getStrength(pw: string): number {
   let score = 0;
@@ -155,27 +161,27 @@ export default function SetupPage({ onComplete, cloudEnabled, onSignOut, require
 
   return (
     <AuthShell
-      step={cloudEnabled ? 3 : undefined}
-      maxWidth="md"
+      title={tab === 'create' ? 'Create master password' : 'Restore encrypted backup'}
       subtitle={
         cloudEnabled
-          ? 'Initialize your zero-knowledge encrypted vault'
+          ? 'Initialize your zero-knowledge encrypted vault.'
           : 'Create a strong master password. It cannot be recovered if lost.'
       }
-      footer="AES-256-GCM (AAD) + Argon2id (64 MiB) · Zero-Knowledge"
+      step={cloudEnabled ? 3 : undefined}
+      footer="AES-256-GCM (AAD) and Argon2id (64 MiB), encrypted in this browser."
     >
-      {/* Mode Switch */}
-      <div className="grid grid-cols-2 gap-1.5 p-1 bg-vault-surface border border-vault-border rounded-xl mb-4">
+      {/* Clean Underline Mode Tabs */}
+      <div className="border-b border-white/[0.08] flex gap-6 mb-6">
         <button
           type="button"
           onClick={() => {
             setTab('create');
             setError('');
           }}
-          className={`min-h-[38px] py-2 px-3 text-xs font-semibold rounded-lg transition-colors ${
+          className={`pb-2.5 -mb-px text-xs font-medium border-b-2 transition-colors ${
             tab === 'create'
-              ? 'bg-vault-accent text-vault-bg'
-              : 'text-vault-muted hover:text-vault-soft'
+              ? 'border-violet-400 text-zinc-100'
+              : 'border-transparent text-zinc-500 hover:text-zinc-300'
           }`}
         >
           Create New Vault
@@ -186,10 +192,10 @@ export default function SetupPage({ onComplete, cloudEnabled, onSignOut, require
             setTab('restore');
             setError('');
           }}
-          className={`min-h-[38px] py-2 px-3 text-xs font-semibold rounded-lg transition-colors ${
+          className={`pb-2.5 -mb-px text-xs font-medium border-b-2 transition-colors ${
             tab === 'restore'
-              ? 'bg-vault-accent text-vault-bg'
-              : 'text-vault-muted hover:text-vault-soft'
+              ? 'border-violet-400 text-zinc-100'
+              : 'border-transparent text-zinc-500 hover:text-zinc-300'
           }`}
         >
           Restore Encrypted Backup
@@ -197,14 +203,11 @@ export default function SetupPage({ onComplete, cloudEnabled, onSignOut, require
       </div>
 
       {tab === 'create' ? (
-        <form
-          onSubmit={handleSubmit}
-          className="bg-vault-surface/95 border border-vault-border rounded-2xl p-5 sm:p-6 space-y-5 shadow-2xl shadow-black/50"
-        >
+        <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label
               htmlFor="setup-master-password"
-              className="block text-sm font-medium text-vault-soft/90 mb-1.5"
+              className="block text-[13px] font-medium text-zinc-300 mb-2"
             >
               Master Password (min. 12 characters)
             </label>
@@ -214,7 +217,7 @@ export default function SetupPage({ onComplete, cloudEnabled, onSignOut, require
                 type={showPw ? 'text' : 'password'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full min-h-[44px] bg-vault-bg border border-vault-border rounded-xl px-4 py-2.5 pr-11 text-vault-soft placeholder-vault-muted/50 focus:outline-none focus:border-vault-accent focus:ring-1 focus:ring-vault-accent text-sm transition-colors"
+                className={`${INPUT_CLASS} pr-11`}
                 placeholder="Enter a strong passphrase"
                 autoComplete="new-password"
                 required
@@ -222,7 +225,7 @@ export default function SetupPage({ onComplete, cloudEnabled, onSignOut, require
               <button
                 type="button"
                 onClick={() => setShowPw((v) => !v)}
-                className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-vault-muted hover:text-vault-soft transition-colors"
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 transition-colors"
                 aria-label={showPw ? 'Hide password' : 'Show password'}
               >
                 {showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -235,15 +238,15 @@ export default function SetupPage({ onComplete, cloudEnabled, onSignOut, require
                   {[0, 1, 2, 3, 4].map((i) => (
                     <div
                       key={i}
-                      className={`h-1.5 flex-1 rounded-full transition-colors ${
-                        i <= strength ? STRENGTH_COLORS[strength] : 'bg-vault-border'
+                      className={`h-1 flex-1 rounded-full transition-colors ${
+                        i <= strength ? STRENGTH_COLORS[strength] : 'bg-white/[0.08]'
                       }`}
                     />
                   ))}
                 </div>
-                <p className="text-xs text-vault-muted">
+                <p className="text-xs text-zinc-400">
                   Strength:{' '}
-                  <span className="font-medium text-vault-soft">
+                  <span className="font-medium text-zinc-200">
                     {STRENGTH_LABELS[strength]}
                   </span>
                 </p>
@@ -254,7 +257,7 @@ export default function SetupPage({ onComplete, cloudEnabled, onSignOut, require
           <div>
             <label
               htmlFor="setup-confirm-password"
-              className="block text-sm font-medium text-vault-soft/90 mb-1.5"
+              className="block text-[13px] font-medium text-zinc-300 mb-2"
             >
               Confirm Master Password
             </label>
@@ -264,7 +267,7 @@ export default function SetupPage({ onComplete, cloudEnabled, onSignOut, require
                 type={showConfirm ? 'text' : 'password'}
                 value={confirm}
                 onChange={(e) => setConfirm(e.target.value)}
-                className="w-full min-h-[44px] bg-vault-bg border border-vault-border rounded-xl px-4 py-2.5 pr-11 text-vault-soft placeholder-vault-muted/50 focus:outline-none focus:border-vault-accent focus:ring-1 focus:ring-vault-accent text-sm transition-colors"
+                className={`${INPUT_CLASS} pr-11`}
                 placeholder="Re-enter master password"
                 autoComplete="new-password"
                 required
@@ -272,7 +275,7 @@ export default function SetupPage({ onComplete, cloudEnabled, onSignOut, require
               <button
                 type="button"
                 onClick={() => setShowConfirm((v) => !v)}
-                className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-vault-muted hover:text-vault-soft transition-colors"
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 transition-colors"
                 aria-label={showConfirm ? 'Hide password' : 'Show password'}
               >
                 {showConfirm ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -286,38 +289,37 @@ export default function SetupPage({ onComplete, cloudEnabled, onSignOut, require
           {error && (
             <div
               role="alert"
-              className="bg-red-950/60 border border-red-700/70 text-red-200 text-sm rounded-xl px-4 py-3"
+              className="rounded-[10px] bg-red-500/10 border border-red-500/25 px-3.5 py-2.5 text-[13px] text-red-200 leading-relaxed"
             >
               {error}
             </div>
           )}
 
-          <div className="bg-amber-950/30 border border-amber-600/40 text-amber-200 text-xs rounded-xl px-4 py-3 leading-relaxed">
-            <Lock className="w-3.5 h-3.5 inline mr-1.5 -mt-0.5 text-amber-400" />
-            Zero-knowledge guarantee: your master password is never stored or sent to
-            any server. If you forget it, your encrypted vault cannot be recovered.
+          <div className="pt-1">
+            <button
+              type="submit"
+              disabled={loading || password.length === 0 || confirm.length === 0}
+              className={PRIMARY_BTN_CLASS}
+            >
+              {loading ? (
+                <>
+                  <div className="w-4 h-4 border-2 border-[#09090b] border-t-transparent rounded-full animate-spin" />
+                  Deriving key with Argon2id...
+                </>
+              ) : (
+                'Create Encrypted Vault'
+              )}
+            </button>
           </div>
 
-          <button
-            type="submit"
-            disabled={loading || password.length === 0 || confirm.length === 0}
-            className="w-full min-h-[44px] bg-vault-accent hover:bg-vault-accent-hover disabled:bg-vault-elevated disabled:text-vault-muted text-vault-bg font-semibold py-2.5 px-4 rounded-xl transition-colors flex items-center justify-center gap-2 text-sm"
-          >
-            {loading ? (
-              <>
-                <div className="w-4 h-4 border-2 border-vault-bg border-t-transparent rounded-full animate-spin" />
-                Deriving key with Argon2id...
-              </>
-            ) : (
-              'Create Encrypted Vault'
-            )}
-          </button>
+          <p className="pt-4 mt-2 border-t border-white/[0.07] text-xs leading-relaxed text-zinc-500">
+            <span className="text-amber-300/90 font-medium">Zero-knowledge guarantee:</span>{' '}
+            your master password is never stored or sent to any server. If you forget it,
+            your encrypted vault cannot be recovered.
+          </p>
         </form>
       ) : (
-        <form
-          onSubmit={handleRestore}
-          className="bg-vault-surface/95 border border-vault-border rounded-2xl p-5 sm:p-6 space-y-4 shadow-2xl shadow-black/50"
-        >
+        <form onSubmit={handleRestore} className="space-y-4">
           <div>
             <input
               ref={fileRef}
@@ -329,9 +331,9 @@ export default function SetupPage({ onComplete, cloudEnabled, onSignOut, require
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
-              className="w-full min-h-[56px] flex items-center justify-center gap-2 bg-vault-bg hover:bg-vault-elevated border border-dashed border-vault-accent/45 rounded-xl px-4 py-4 text-sm text-vault-soft transition-colors"
+              className="w-full min-h-[56px] flex items-center justify-center gap-2 bg-white/[0.03] hover:bg-white/[0.06] border border-dashed border-white/[0.18] hover:border-violet-400/50 rounded-[10px] px-4 py-4 text-sm text-zinc-200 transition-colors"
             >
-              <Upload className="w-4 h-4 text-vault-accent shrink-0" />
+              <Upload className="w-4 h-4 text-violet-300 shrink-0" />
               <span className="truncate">{backupFileName || 'Choose encrypted vault backup (.json)'}</span>
             </button>
           </div>
@@ -339,7 +341,7 @@ export default function SetupPage({ onComplete, cloudEnabled, onSignOut, require
           <div>
             <label
               htmlFor="setup-backup-password"
-              className="block text-sm font-medium text-vault-soft/90 mb-1.5"
+              className="block text-[13px] font-medium text-zinc-300 mb-2"
             >
               Backup Master Password
             </label>
@@ -349,14 +351,14 @@ export default function SetupPage({ onComplete, cloudEnabled, onSignOut, require
                 type={showBackupPw ? 'text' : 'password'}
                 value={backupPw}
                 onChange={(e) => setBackupPw(e.target.value)}
-                className="w-full min-h-[44px] bg-vault-bg border border-vault-border rounded-xl px-4 py-2.5 pr-11 text-vault-soft placeholder-vault-muted/50 focus:outline-none focus:border-vault-accent focus:ring-1 focus:ring-vault-accent text-sm transition-colors"
+                className={`${INPUT_CLASS} pr-11`}
                 placeholder="Enter master password for this backup"
                 required
               />
               <button
                 type="button"
                 onClick={() => setShowBackupPw((v) => !v)}
-                className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-vault-muted hover:text-vault-soft transition-colors"
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 transition-colors"
                 aria-label={showBackupPw ? 'Hide password' : 'Show password'}
               >
                 {showBackupPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -367,26 +369,28 @@ export default function SetupPage({ onComplete, cloudEnabled, onSignOut, require
           {error && (
             <div
               role="alert"
-              className="bg-red-950/60 border border-red-700/70 text-red-200 text-sm rounded-xl px-4 py-3"
+              className="rounded-[10px] bg-red-500/10 border border-red-500/25 px-3.5 py-2.5 text-[13px] text-red-200 leading-relaxed"
             >
               {error}
             </div>
           )}
 
-          <button
-            type="submit"
-            disabled={loading || !backupJson || !backupPw}
-            className="w-full min-h-[44px] bg-vault-accent hover:bg-vault-accent-hover disabled:bg-vault-elevated disabled:text-vault-muted text-vault-bg font-semibold py-2.5 px-4 rounded-xl transition-colors flex items-center justify-center gap-2 text-sm"
-          >
-            {loading ? (
-              <>
-                <div className="w-4 h-4 border-2 border-vault-bg border-t-transparent rounded-full animate-spin" />
-                Verifying &amp; Decrypting...
-              </>
-            ) : (
-              'Verify & Restore Backup'
-            )}
-          </button>
+          <div className="pt-1">
+            <button
+              type="submit"
+              disabled={loading || !backupJson || !backupPw}
+              className={PRIMARY_BTN_CLASS}
+            >
+              {loading ? (
+                <>
+                  <div className="w-4 h-4 border-2 border-[#09090b] border-t-transparent rounded-full animate-spin" />
+                  Verifying &amp; Decrypting...
+                </>
+              ) : (
+                'Verify & Restore Backup'
+              )}
+            </button>
+          </div>
         </form>
       )}
 
@@ -394,7 +398,7 @@ export default function SetupPage({ onComplete, cloudEnabled, onSignOut, require
         <button
           type="button"
           onClick={onSignOut}
-          className="mt-4 w-full min-h-[38px] flex items-center justify-center gap-2 text-xs font-medium text-vault-muted hover:text-vault-soft py-1.5 rounded-xl hover:bg-vault-surface/60 transition-colors"
+          className="mt-4 w-full h-10 flex items-center justify-center gap-2 text-xs font-medium text-zinc-400 hover:text-zinc-100 rounded-[10px] hover:bg-white/[0.04] transition-colors"
         >
           <LogOut className="w-3.5 h-3.5" />
           Sign out of cloud account
