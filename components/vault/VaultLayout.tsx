@@ -92,10 +92,10 @@ export default function VaultLayout({ userEmail, onSignOut }: Props) {
           <img
             src="/vault-icon.webp"
             alt="NMark Pass Vault"
-            width={36}
-            height={36}
+            width={44}
+            height={44}
             draggable={false}
-            className="w-9 h-9 object-contain shrink-0 drop-shadow-[0_4px_12px_rgba(124,58,237,0.3)] select-none"
+            className="w-11 h-11 object-contain shrink-0 drop-shadow-[0_6px_14px_rgba(124,58,237,0.34)] select-none"
           />
           <div className="min-w-0">
             <img
